@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eventkeeper: analytics that count, not people</title>
+<meta name="description" content="eventkeeper is small, self-hosted web analytics. No cookies, no personal data and nothing stored in the browser, so there's no consent banner to click away.">
+<link rel="canonical" href="https://eventkeeper.thomassidor.com/">
+<meta name="theme-color" content="#14213d">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/_ek/script.js" data-outbound data-downloads></script>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://eventkeeper.thomassidor.com/">
+<meta property="og:title" content="eventkeeper: counts, not people">
+<meta property="og:description" content="Small, self-hosted web analytics with no cookies, no personal data and no consent banner.">
+<meta property="og:image" content="https://eventkeeper.thomassidor.com/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/"><img src="/mark.svg" alt="" width="30" height="30">eventkeeper</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it counts</a>
+      <a href="#keeps">What it keeps</a>
+      <a href="#run">Run it</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <p class="kicker">Self-hosted web analytics</p>
+    <h1>Counts,<br>not people.</h1>
+    <p class="lede">eventkeeper tells you which pages are read, where readers come from and what they click. It does it without cookies, without storing personal data and without putting anything in the browser, so there's no consent banner to click away.</p>
+    <p class="btns">
+      <a class="btn lime" href="#how">See how it counts</a>
+      <a class="btn ghost" href="#run">Run it yourself</a>
+    </p>
+  </div>
+  <div class="wrap shot-wrap">
+    <picture>
+      <source srcset="/img/dashboard-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="/img/dashboard.webp" alt="eventkeeper's dashboard for example.com: unique visitors, visits, page views, bounce rate, visit duration and custom events for the last 30 days, a line chart of visitors and page views, and the top pages" width="1600" height="1327">
+    </picture>
+  </div>
+</section>
+
+<section class="facts" aria-label="In numbers">
+  <div class="wrap facts-in">
+    <div><b>0</b><span>cookies, or anything else stored in the browser</span></div>
+    <div><b>0</b><span>IP addresses or user agents stored or logged</span></div>
+    <div><b>1</b><span>Node process and one SQLite file</span></div>
+    <div><b>~1.5&nbsp;KB</b><span>tracker, gzipped, served from your own site</span></div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <p class="kicker">How it counts</p>
+    <h2>A visitor is a hash that forgets itself every night.</h2>
+    <div class="two">
+      <div class="prose">
+        <p>To count unique visitors without cookies, eventkeeper mixes each request's IP address and browser with a random secret, the <em>daily salt</em>, and keeps only the result. The IP address and user agent are used for that instant and thrown away.</p>
+        <p>A new salt is made every day, and yesterday's is deleted within minutes of midnight. After that, nobody can link Monday's visitor to Tuesday's, not even whoever runs eventkeeper: the secret that could do it no longer exists. The site is part of the hash too, so the same person on two sites is two strangers.</p>
+        <p>The trade-off is honest and shown on the dashboard: someone who comes back on another day counts again.</p>
+      </div>
+      <div class="formula" aria-label="The visitor hash, day by day">
+        <pre><code><span class="c">// for each event</span>
+visitor = sha256(<span class="s">salt</span>, site, IP, UA)
+          .slice(0, 16)</code></pre>
+        <ol class="days">
+          <li class="gone"><span class="d">Monday</span><span class="salt">salt deleted</span><code>7c1e…a904</code><span class="note">can't be recomputed</span></li>
+          <li class="gone"><span class="d">Tuesday</span><span class="salt">salt deleted</span><code>e05b…31fd</code><span class="note">can't be recomputed</span></li>
+          <li class="today"><span class="d">Today</span><span class="salt">salt kept</span><code>4a9f…c2d8</code><span class="note">counts as one visitor</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="keeps" id="keeps">
+  <div class="wrap">
+    <p class="kicker">What it keeps</p>
+    <h2>Each event is one short row. Here is all of it.</h2>
+    <div class="ledger">
+      <div class="col yes">
+        <h3>Kept</h3>
+        <ul>
+          <li><b>The page's path</b>, with the query string removed in the browser and again on the server</li>
+          <li><b>The referring site's name</b>, never the full URL</li>
+          <li><b>UTM source, medium and campaign</b> from the landing page</li>
+          <li><b>Browser, OS and device type</b> in coarse groups</li>
+          <li><b>Country</b>, looked up on the server in a local file</li>
+          <li><b>The daily visitor hash</b> and when the visit began</li>
+          <li><b>Custom event names</b> and up to 10 short properties</li>
+        </ul>
+      </div>
+      <div class="col no">
+        <h3>Never kept</h3>
+        <ul>
+          <li>IP addresses</li>
+          <li>Full user agent strings</li>
+          <li>Full URLs, query strings or full referrer URLs</li>
+          <li>Cookies, localStorage, sessionStorage or any other browser storage</li>
+          <li>Device IDs, advertising IDs or fingerprints: no screen size, fonts or canvas</li>
+          <li>Anything that follows a person across days or across sites</li>
+          <li>Access logs: the server writes none</li>
+        </ul>
+      </div>
+    </div>
+    <p class="aside">Events are deleted after each site's retention period (730 days by default), and a site and everything in it can be deleted at any time. Privacy comes first: when a feature and privacy conflict, the feature goes or changes.</p>
+  </div>
+</section>
+
+<section class="gets">
+  <div class="wrap">
+    <p class="kicker">What you get</p>
+    <h2>The numbers a site owner actually looks at.</h2>
+    <ul class="grid">
+      <li><h3>Visitors and visits</h3><p>Unique visitors per day, visits, page views, bounce rate and visit duration, each against the period before.</p></li>
+      <li><h3>Pages</h3><p>Top pages, and where visits start and end.</p></li>
+      <li><h3>Sources</h3><p>Referring sites and UTM campaigns, kept per visit so a filter selects whole visits.</p></li>
+      <li><h3>Audience</h3><p>Countries, devices, browsers and operating systems, in buckets.</p></li>
+      <li><h3>Events and goals</h3><p>Custom events from an HTML attribute or one line of JavaScript, and goals with conversion rates.</p></li>
+      <li><h3>Links out</h3><p>Clicks on outbound links and file downloads, without their query strings.</p></li>
+      <li><h3>Filters</h3><p>Click any page, source, country or device to filter the whole dashboard by it. Filters stack.</p></li>
+      <li><h3>Apps too</h3><p>A small JSON API with a per-site key, and a client with no dependencies, so apps can send events.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="run" id="run">
+  <div class="wrap">
+    <p class="kicker">Run it</p>
+    <h2>One container, behind your own site.</h2>
+    <div class="steps">
+      <div class="step">
+        <h3><span class="n">1</span>Start it</h3>
+        <p>The image is on GitHub's registry. Configure it from the environment:</p>
+<pre><code><span class="c"># compose.yaml</span>
+services:
+  eventkeeper:
+    image: ghcr.io/thomassidor/eventkeeper:0.2.1
+    ports: ["127.0.0.1:4380:4322"]
+    environment:
+      EK_SITES: example.com
+      EK_ADMIN_PASSWORD_HASH: <span class="s">"scrypt$…"</span>
+    volumes: ["./data:/data"]</code></pre>
+      </div>
+      <div class="step">
+        <h3><span class="n">2</span>Proxy it</h3>
+        <p>Send <code>/_ek/*</code> on your site to it, so the tracker is first-party and fits a strict CSP. With Caddy:</p>
+<pre><code>handle /_ek/* {
+  log_skip
+  reverse_proxy 127.0.0.1:4380
+}</code></pre>
+      </div>
+      <div class="step">
+        <h3><span class="n">3</span>Count</h3>
+        <p>Add one line to every page:</p>
+<pre><code>&lt;script defer src="/_ek/script.js"
+  data-outbound data-downloads&gt;&lt;/script&gt;</code></pre>
+        <p>Custom events need no JavaScript of your own:</p>
+<pre><code>&lt;button data-ek-event="Signup"&gt;</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="foot-brand"><img src="/mark.svg" alt="" width="26" height="26">eventkeeper</p>
+    <p>Free software under the AGPL-3.0; the source opens on GitHub soon. Made by <a href="https://thomassidor.com/">Thomas René Sidor</a>. This page is counted by eventkeeper, the same way.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -22,6 +22,11 @@ Thomas decided these on 2026-12-13:
 - **Ingest:** a same-origin proxy. Each site's Caddy block proxies `/_ek/*` to eventkeeper, switched on by an `analytics:` key in sitekeeper's `site.yaml`.
 - **Dashboard:** server-rendered, with a login just for Thomas, at stats.thomassidor.com. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 
+## Identity and website
+
+- The identity is in [brand/BRAND.md](brand/BRAND.md): a tally mark, ink `#14213d`, lime `#c9f24d`, paper `#f4f1e8`, system type, and the line "Counts, not people." The dashboard's chrome uses it; chart series keep the dataviz palette.
+- `website/` is eventkeeper.thomassidor.com: static, no build, deployed from sitekeeper with `hostctl deploy eventkeeper.thomassidor.com --dir <eventkeeper>/website`. It loads only its own files and the tracker, so it fits a `'self'` CSP. While the repo is private, it links no source.
+
 ## Not decided yet
 
 Ask Thomas before settling any of these:

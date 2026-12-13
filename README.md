@@ -120,3 +120,5 @@ The code is laid out like this:
   - `server.js`: HTTP.
   - `dashboard/`: the pages.
 - `public/script.js`: the tracker.
+- `brand/`: the mark, the wordmark and the visual identity ([BRAND.md](brand/BRAND.md)).
+- `website/`: eventkeeper.thomassidor.com, one static page with no build step.
