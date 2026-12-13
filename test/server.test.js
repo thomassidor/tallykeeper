@@ -1,0 +1,92 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { createServer, clientIp } = require('../lib/server');
+const auth = require('../lib/auth');
+const { freshDb, FIREFOX } = require('./helpers');
+
+async function start(opts = {}) {
+  const { db, sites } = freshDb();
+  auth.setPassword(db, 'admin', 'a long enough password');
+  const server = createServer({ db, secureCookies: false, trustProxy: ['127.0.0.1', '::1'], ...opts });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { db, sites, server, base, close: () => new Promise((r) => server.close(r)) };
+}
+
+async function loginCookie(base) {
+  const res = await fetch(`${base}/login`, {
+    method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base },
+    body: 'username=admin&password=a+long+enough+password',
+  });
+  assert.strictEqual(res.status, 303);
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
+test('ingest endpoint takes text/plain beacons, serves the script, and has health', async () => {
+  const t = await start();
+  try {
+    const res = await fetch(`${t.base}/_ek/e`, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain', 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }),
+    });
+    assert.strictEqual(res.status, 202);
+    assert.strictEqual(res.headers.get('access-control-allow-origin'), '*');
+    assert.strictEqual(t.db.prepare('SELECT path FROM events').get().path, '/hello');
+    const bad = await fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: '{"n":"pageview","u":"https://nope.test/"}' });
+    assert.strictEqual(bad.status, 404);
+    const script = await fetch(`${t.base}/_ek/script.js`);
+    assert.match(await script.text(), /sendBeacon/);
+    assert.strictEqual((await fetch(`${t.base}/healthz`)).status, 200);
+  } finally { await t.close(); }
+});
+
+test('the app API needs a site key', async () => {
+  const t = await start();
+  try {
+    const body = JSON.stringify({ n: 'Opened', path: '/' });
+    assert.strictEqual((await fetch(`${t.base}/api/v1/event`, { method: 'POST', body })).status, 401);
+    const ok = await fetch(`${t.base}/api/v1/event`, { method: 'POST', headers: { 'X-Site-Key': t.sites[0].api_key }, body });
+    assert.strictEqual(ok.status, 202);
+  } finally { await t.close(); }
+});
+
+test('the dashboard needs a login and a CSRF token', async () => {
+  const t = await start();
+  try {
+    const anon = await fetch(`${t.base}/`, { redirect: 'manual' });
+    assert.strictEqual(anon.status, 303);
+    assert.strictEqual(anon.headers.get('location'), '/login');
+    const cookie = await loginCookie(t.base);
+    const home = await fetch(`${t.base}/sites/example.com?period=7d`, { headers: { Cookie: cookie } });
+    assert.strictEqual(home.status, 200);
+    assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
+    // no-referrer would make browsers send Origin: null and break every form.
+    assert.strictEqual(home.headers.get('referrer-policy'), 'same-origin');
+    const page = await home.text();
+    assert.match(page, /Unique visitors/);
+    const noCsrf = await fetch(`${t.base}/sites`, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'domain=new.org',
+    });
+    assert.strictEqual(noCsrf.status, 403);
+    const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+    const add = await fetch(`${t.base}/sites`, {
+      method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `domain=new.org&_csrf=${encodeURIComponent(csrf)}`,
+    });
+    assert.strictEqual(add.status, 303);
+    const crossSite = await fetch(`${t.base}/sites`, {
+      method: 'POST', headers: { Cookie: cookie, Origin: 'https://evil.test', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `domain=evil.org&_csrf=${encodeURIComponent(csrf)}`,
+    });
+    assert.strictEqual(crossSite.status, 403);
+  } finally { await t.close(); }
+});
+
+test('X-Forwarded-For is only trusted from the proxy', () => {
+  const req = (remote, xff) => ({ socket: { remoteAddress: remote }, headers: xff ? { 'x-forwarded-for': xff } : {} });
+  assert.strictEqual(clientIp(req('127.0.0.1', '1.1.1.1, 9.9.9.9'), ['127.0.0.1']), '9.9.9.9');
+  assert.strictEqual(clientIp(req('203.0.113.1', '9.9.9.9'), ['127.0.0.1']), '203.0.113.1');
+  assert.strictEqual(clientIp(req('172.18.0.1', '9.9.9.9'), 'all'), '9.9.9.9');
+});

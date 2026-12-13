@@ -1,0 +1,152 @@
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning
+'use strict';
+// eventkeeper: privacy-first analytics. See README.md and PRIVACY.md.
+
+const path = require('node:path');
+
+function parseArgs(argv) {
+  const args = [];
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) { args.push(a); continue; }
+    const eq = a.indexOf('=');
+    if (eq > 0) opts[a.slice(2, eq)] = a.slice(eq + 1);
+    else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')
+      && ['host', 'port', 'data', 'trust-proxy', 'tz', 'geoip', 'username'].includes(a.slice(2))) opts[a.slice(2)] = argv[++i];
+    else opts[a.slice(2)] = true;
+  }
+  return { args, opts };
+}
+
+const { args, opts } = parseArgs(process.argv.slice(2));
+const env = process.env;
+const dataDir = path.resolve(opts.data || env.EK_DATA || 'data');
+const dbFile = path.join(dataDir, 'eventkeeper.db');
+const geoFile = path.resolve(opts.geoip || env.EK_GEOIP || path.join(dataDir, 'dbip-country-lite.mmdb'));
+
+function openDb() {
+  return require('../lib/db').open(dbFile);
+}
+
+function readPassword(prompt) {
+  return new Promise((resolve) => {
+    const stdin = process.stdin;
+    if (!stdin.isTTY) {
+      let buf = '';
+      stdin.setEncoding('utf8');
+      stdin.on('data', (c) => { buf += c; });
+      stdin.on('end', () => resolve(buf.replace(/\r?\n$/, '')));
+      return;
+    }
+    process.stderr.write(prompt);
+    stdin.setRawMode(true);
+    stdin.setEncoding('utf8');
+    let pw = '';
+    const onData = (ch) => {
+      for (const c of ch) {
+        if (c === '\r' || c === '\n') {
+          stdin.setRawMode(false);
+          stdin.removeListener('data', onData);
+          stdin.pause();
+          process.stderr.write('\n');
+          return resolve(pw);
+        }
+        if (c === '\u0003') process.exit(130);
+        if (c === '\u007f') pw = pw.slice(0, -1);
+        else pw += c;
+      }
+    };
+    stdin.on('data', onData);
+    stdin.resume();
+  });
+}
+
+const USAGE = `usage: eventkeeper <command>
+
+  serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all]
+        [--tz Europe/Copenhagen] [--geoip FILE] [--insecure-cookies] [--demo]
+  admin set-password [--username admin]   (reads the password from stdin when piped)
+  site add <domain> | site list | site remove <domain>
+  geoip fetch                              download the DB-IP Lite country database
+  salt rotate | prune                      run the privacy jobs now (serve runs them itself)
+
+Every option can also be set in the environment: EK_HOST, EK_PORT, EK_DATA,
+EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_INSECURE_COOKIES=1.`;
+
+async function main() {
+  const [cmd, sub, arg] = args;
+
+  if (cmd === 'serve') {
+    const { createServer } = require('../lib/server');
+    const { openGeo } = require('../lib/geo');
+    const { schedule } = require('../lib/retention');
+    const { isValidTz } = require('../lib/time');
+    const host = opts.host || env.EK_HOST || '127.0.0.1';
+    const port = Number(opts.port || env.EK_PORT || 4322);
+    const tz = opts.tz || env.EK_TZ || 'Europe/Copenhagen';
+    if (!isValidTz(tz)) throw new Error(`unknown time zone: ${tz}`);
+    const trustRaw = opts['trust-proxy'] || env.EK_TRUST_PROXY || '127.0.0.1,::1';
+    const trustProxy = trustRaw === 'all' ? 'all' : trustRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    const secureCookies = !(opts['insecure-cookies'] || env.EK_INSECURE_COOKIES === '1');
+    const db = openDb();
+    const geo = await openGeo(geoFile);
+    schedule(db);
+    const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
+    server.listen(port, host, () => {
+      console.log(`eventkeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? 'on' : 'off'})`);
+    });
+    const stop = () => server.close(() => { db.close(); process.exit(0); });
+    process.on('SIGTERM', stop);
+    process.on('SIGINT', stop);
+    return;
+  }
+
+  if (cmd === 'admin' && sub === 'set-password') {
+    const db = openDb();
+    const username = opts.username || 'admin';
+    const pw = await readPassword(`New password for ${username}: `);
+    require('../lib/auth').setPassword(db, username, pw);
+    console.log(`Password set for ${username}.`);
+    return;
+  }
+
+  if (cmd === 'site') {
+    const sites = require('../lib/sites');
+    const db = openDb();
+    if (sub === 'add' && arg) {
+      const s = sites.addSite(db, arg);
+      console.log(`Added ${s.domain}. App/server API key: ${s.api_key}`);
+      return;
+    }
+    if (sub === 'list') {
+      for (const s of sites.listSites(db)) console.log(`${s.domain}\tretention ${s.retention_days} days`);
+      return;
+    }
+    if (sub === 'remove' && arg) {
+      if (!opts.yes) throw new Error(`this deletes ${arg} and all its events; run again with --yes`);
+      console.log(sites.removeSite(db, arg) ? `Removed ${arg} and its events.` : `No site ${arg}.`);
+      return;
+    }
+  }
+
+  if (cmd === 'geoip' && sub === 'fetch') {
+    const r = await require('../lib/geo').fetchGeo(geoFile);
+    console.log(`Saved DB-IP Lite ${r.month} to ${geoFile} (${(r.bytes / 1e6).toFixed(1)} MB).`);
+    return;
+  }
+
+  if ((cmd === 'salt' && sub === 'rotate') || cmd === 'prune') {
+    const r = require('../lib/retention').runJobs(openDb());
+    console.log(`Deleted ${r.salts} old salt(s), ${r.events} expired event(s), ${r.sessions} expired login(s).`);
+    return;
+  }
+
+  console.error(USAGE);
+  process.exit(cmd ? 1 : 0);
+}
+
+main().catch((err) => {
+  console.error(`eventkeeper: ${err.message}`);
+  process.exit(1);
+});

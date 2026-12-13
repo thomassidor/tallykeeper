@@ -4,17 +4,37 @@ eventkeeper is analytics for Thomas's own websites (the sites sitekeeper hosts, 
 
 ## Decided
 
-- **Privacy and GDPR come first.** When a feature and privacy conflict, privacy wins, and the feature goes or changes.
-- **Open source.** The repo is private for now. Keep secrets and private details (addresses, tokens, the internals of his other repos) out of it, so it can go public later without rewriting history.
+Thomas decided these on 2026-12-13:
+
+- **Privacy and GDPR come first.** When a feature and privacy conflict, privacy wins, and the feature goes or changes. [PRIVACY.md](PRIVACY.md) is the contract. Update it with any change to what is collected, and never add a column that identifies a person.
+- **Open source, AGPL-3.0.** The repo is private for now. Keep secrets and private details (addresses, tokens, the internals of his other repos) out of it, so it can go public later without rewriting history.
+- **Visitors** are counted with a daily salted hash: sha256(salt, site, IP, UA). Only today's salt is kept. There are no cookies and nothing is stored in the browser.
+- **v1 collects:**
+  - page views (path, referrer host, UTM);
+  - custom events with small props;
+  - browser, OS, device and country buckets;
+  - outbound links and downloads;
+  - goals.
+- **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events later.
+- **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. The code is CommonJS, tested with `node --test`, in the same style as sitekeeper. Keep dependencies minimal; `maxmind` is the only one.
+- **Where it runs:** a Docker image on GHCR, run with compose on the Hetzner server through sitekeeper's dynamic-sites phase. That phase is not built yet; it is the next step and belongs in the sitekeeper repo.
+- **Ingest:** a same-origin proxy. Each site's Caddy block proxies `/_ek/*` to eventkeeper, switched on by an `analytics:` key in sitekeeper's `site.yaml`.
+- **Dashboard:** server-rendered, with a login just for Thomas, on eventkeeper's own subdomain. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 
 ## Not decided yet
 
-Ask Thomas before settling any of these: what it collects, how it counts visitors without cookies or personal data (and so without a consent banner), the stack, where it runs (presumably on sitekeeper's server, as a dynamic site), the dashboard, and the licence.
+Ask Thomas before settling any of these:
+- passkey login;
+- sessions, bounce rate and visit duration;
+- shared read-only dashboard links;
+- an SDK for apps (barleybay, Homey apps);
+- moving barleybay.net off Aptabase;
+- the eventkeeper subdomain.
 
 ## On the buildbox
 
 This repo is cloned on Thomas's NAS build box at `/work/eventkeeper` and worked on through Claude Code's Remote Control there. The box gives it:
 
 - **Setup**: an executable `.buildbox/setup.sh` runs after a clone; without one, a Node project gets `npm ci`/`npm install`.
-- **A service**: an executable `.buildbox/serve.sh` is kept running in its own window, for trying the app on the home network. It must listen on `0.0.0.0` at a port in 4300-4399. eventkeeper uses **4322** (Feedback Desk has 4321), so it's at `http://<NAS>:4322`. Add `serve.sh` once there's a server to run.
+- **A service**: an executable `.buildbox/serve.sh` is kept running in its own window, for trying the app on the home network. It must listen on `0.0.0.0` at a port in 4300-4399. eventkeeper uses **4322** (Feedback Desk has 4321), so it's at `http://<NAS>:4322`. `.buildbox/serve.sh` runs it with `--demo` (a test page at `/_ek/demo` that tracks into `demo.local`).
 - Commits are authored as Claude, and `gh` is logged in to push and open PRs.

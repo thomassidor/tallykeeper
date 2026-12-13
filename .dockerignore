@@ -1,0 +1,9 @@
+.git
+.github
+.buildbox
+node_modules
+data
+test
+*.md
+!README.md
+!PRIVACY.md

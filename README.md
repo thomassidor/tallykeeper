@@ -1,5 +1,102 @@
 # eventkeeper
 
-A privacy- and GDPR-first analytics platform for Thomas's own websites, to be open source.
+Privacy- and GDPR-first web analytics you host yourself: page views, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
 
-Nothing is built yet: [CLAUDE.md](CLAUDE.md) has what's decided so far.
+- **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
+- **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
+- **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 1.5 KB gzipped.
+- **First-party.** It's meant to be served from each site's own origin (`/_ek/`), so it needs no third-party domain and fits a strict CSP.
+- **Free software** under the [AGPL-3.0](LICENSE).
+
+## Run it
+
+You need Node 22.13 or newer (Node 24 recommended).
+
+```sh
+npm ci
+bin/eventkeeper admin set-password          # create the dashboard login (12+ characters)
+bin/eventkeeper site add example.com
+bin/eventkeeper geoip fetch                 # optional: country lookup (DB-IP Lite, CC BY 4.0)
+bin/eventkeeper serve --port 4322           # dashboard at http://127.0.0.1:4322
+```
+
+`bin/eventkeeper` with no arguments lists every command and option. Data lives in `./data` (`--data` or `EK_DATA`).
+
+When eventkeeper runs behind a reverse proxy, it uses the proxy's `X-Forwarded-For` header, but only from addresses listed in `--trust-proxy` (default `127.0.0.1,::1`). Behind plain HTTP, such as on a home network, add `--insecure-cookies` so the login cookie works.
+
+### With Docker
+
+See [`Dockerfile`](Dockerfile) and [`compose.example.yaml`](compose.example.yaml). Images are built from version tags by [`.github/workflows/image.yml`](.github/workflows/image.yml).
+
+## Track a site
+
+Proxy `/_ek/*` on the site to eventkeeper. With Caddy:
+
+```caddy
+handle /_ek/* {
+	log_skip
+	reverse_proxy 127.0.0.1:4380
+}
+```
+
+Then add the snippet to every page:
+
+```html
+<script defer src="/_ek/script.js" data-outbound data-downloads></script>
+```
+
+- `data-outbound` tracks clicks on links to other sites, and `data-downloads` tracks clicks on file links. Both store the link without its query string. Leave either attribute out to turn that tracking off.
+- `data-domain="example.com"` sets the site's domain. By default it is the page's host name without `www.`.
+- `data-api="https://…/_ek/e"` sends events somewhere other than next to the script.
+- On `localhost` nothing is sent, unless `data-debug` is set; that also logs each event to the console.
+
+### Custom events
+
+Without writing JavaScript, which works under `script-src 'self'`:
+
+```html
+<button data-ek-event="Signup" data-ek-prop-plan="pro">Sign up</button>
+```
+
+From JavaScript:
+
+```js
+eventkeeper('Signup', { plan: 'pro' });
+```
+
+Properties are a flat object of at most 10 strings, numbers or booleans, each value up to 100 characters. Don't put personal data in them.
+
+### Goals
+
+Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
+
+## The API
+
+**`POST /_ek/e`**: what the tracker uses. The body is JSON sent as `text/plain`, so the browser makes no CORS preflight:
+
+```json
+{ "n": "pageview", "u": "https://example.com/path?utm_source=x", "r": "https://referrer.example/", "d": "example.com", "p": {} }
+```
+
+**`POST /api/v1/event`**: for apps and servers. It needs the header `X-Site-Key: ek_…`, which the site's settings page shows. The body is the same, with `path` in place of `u` if you like. These events skip the bot filter and the browser/OS buckets.
+
+**`GET /healthz`**: returns `ok`.
+
+Both event endpoints answer `202`, rate-limit by IP in memory, and drop bots silently.
+
+## Develop
+
+```sh
+npm test                    # node --test
+.buildbox/serve.sh          # on the buildbox: http://<NAS>:4322, with a demo page at /_ek/demo
+```
+
+The code is laid out like this:
+- `bin/eventkeeper`: the CLI.
+- `lib/`:
+  - `ingest.js`: an event in, a row out.
+  - `visitor.js`: the daily hash.
+  - `queries.js`: the dashboard numbers.
+  - `server.js`: HTTP.
+  - `dashboard/`: the pages.
+- `public/script.js`: the tracker.

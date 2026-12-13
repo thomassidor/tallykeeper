@@ -1,0 +1,77 @@
+/*! eventkeeper tracker | AGPL-3.0 | no cookies, no storage, no fingerprinting */
+(function () {
+  'use strict';
+  var w = window, d = document, l = location, nav = navigator;
+  var s = d.currentScript;
+  if (!s) return;
+  var attr = function (n) { return s.getAttribute(n); };
+  var endpoint = attr('data-api') || s.src.replace(/[^/]*(\?.*)?$/, 'e');
+  var domain = attr('data-domain') || l.hostname.replace(/^www\./, '');
+  var debug = s.hasAttribute('data-debug');
+  var local = /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(l.hostname) || l.protocol === 'file:';
+  var firstView = true, lastPath = null;
+
+  // The page URL without its query string, except UTM campaign parameters,
+  // so tokens, emails or search terms in URLs never leave the browser.
+  function pageUrl() {
+    var q = [], m, re = /[?&](utm_(?:source|medium|campaign)=[^&#]*)/g;
+    while ((m = re.exec(l.search))) q.push(m[1]);
+    return l.origin + l.pathname + (q.length ? '?' + q.join('&') : '');
+  }
+
+  function send(name, props) {
+    if (!debug && (local || nav.webdriver)) return;
+    var body = { n: String(name), u: pageUrl(), d: domain };
+    if (name === 'pageview' && firstView) { body.r = d.referrer || null; firstView = false; }
+    if (props && typeof props === 'object') body.p = props;
+    var json = JSON.stringify(body);
+    if (debug) console.log('[eventkeeper]', body);
+    if (nav.sendBeacon && nav.sendBeacon(endpoint, json)) return;
+    if (w.fetch) w.fetch(endpoint, { method: 'POST', body: json, keepalive: true, credentials: 'omit' })['catch'](function () {});
+  }
+
+  function pageview() {
+    if (l.pathname === lastPath) return;
+    lastPath = l.pathname;
+    send('pageview');
+  }
+
+  // Public API: eventkeeper('Signup', { plan: 'pro' })
+  var queued = (w.eventkeeper && w.eventkeeper.q) || [];
+  w.eventkeeper = function (name, props) { send(name, props); };
+  for (var i = 0; i < queued.length; i++) send(queued[i][0], queued[i][1]);
+
+  // Single-page apps.
+  var push = history.pushState;
+  if (push) {
+    history.pushState = function () { push.apply(this, arguments); pageview(); };
+    w.addEventListener('popstate', pageview);
+  }
+
+  // Clicks: data-ek-event="Name" (with data-ek-prop-key="value"), and opt-in
+  // outbound links (data-outbound) and file downloads (data-downloads).
+  var outbound = s.hasAttribute('data-outbound');
+  var downloads = s.hasAttribute('data-downloads') &&
+    new RegExp('\\.(' + (attr('data-downloads') || 'pdf|zip|dmg|exe|msi|pkg|apk|csv|xlsx?|docx?|pptx?|mp3|mp4|gz|tgz|7z|rar|epub').replace(/,/g, '|') + ')$', 'i');
+
+  function onClick(e) {
+    if (e.type === 'auxclick' && e.button !== 1) return;
+    var t = e.target, el = t && t.closest && t.closest('[data-ek-event]');
+    if (el) {
+      var props = {}, a = el.attributes;
+      for (var j = 0; j < a.length; j++) {
+        if (a[j].name.indexOf('data-ek-prop-') === 0) props[a[j].name.slice(13)] = a[j].value;
+      }
+      send(el.getAttribute('data-ek-event'), props);
+    }
+    var link = t && t.closest && t.closest('a[href]');
+    if (!link || !/^https?:$/.test(link.protocol)) return;
+    var url = link.origin + link.pathname;
+    if (downloads && downloads.test(link.pathname)) send('File Download', { url: url });
+    else if (outbound && link.host !== l.host) send('Outbound Link', { url: url });
+  }
+  d.addEventListener('click', onClick, true);
+  d.addEventListener('auxclick', onClick, true);
+
+  pageview();
+})();

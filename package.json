@@ -1,0 +1,17 @@
+{
+  "name": "eventkeeper",
+  "version": "0.1.0",
+  "description": "Privacy- and GDPR-first web analytics: no cookies, no personal data, no consent banner.",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "bin": { "eventkeeper": "bin/eventkeeper" },
+  "scripts": {
+    "start": "node bin/eventkeeper serve",
+    "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.js'",
+    "geoip": "node bin/eventkeeper geoip fetch"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "maxmind": "^5.1.1"
+  }
+}
