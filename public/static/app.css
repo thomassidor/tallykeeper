@@ -1,37 +1,50 @@
-/* eventkeeper dashboard. Palette: dataviz reference palette (light/dark selected, not flipped). */
+/* eventkeeper dashboard. Chrome wears the brand (brand/BRAND.md: ink, lime, paper);
+   chart series keep the dataviz reference palette (light/dark selected, not flipped),
+   validated against the white light surface and the navy dark surface. */
 :root {
   color-scheme: light;
-  --page: #f9f9f9;
+  --brand-ink: #14213d;
+  --brand-lime: #c9f24d;
+  --brand-paper: #f4f1e8;
+  --page: #f5f4ef;
   --surface: #ffffff;
-  --ink: #191919;
-  --ink-2: #666666;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.10);
+  --ink: #141a2b;
+  --ink-2: #5b6275;
+  --grid: #e8e7e2;
+  --axis: #c4c4c4;
+  --border: rgba(20, 33, 61, 0.11);
   --s1: #257de0;
   --s2: #f47230;
   --bar: #cce3fd;
   --up: #006c10;
   --down: #dc3c3d;
-  --focus: #257de0;
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  --focus: #14213d;
+  --btn: #14213d;
+  --on-btn: #f4f1e8;
+  --current: #14213d;
+  --on-current: #f4f1e8;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --grid: #303030;
-    --axis: #474747;
-    --border: rgba(255, 255, 255, 0.10);
+    --page: #0d1322;
+    --surface: #151c2e;
+    --ink: #eef0f5;
+    --ink-2: #9aa3b8;
+    --grid: #263049;
+    --axis: #3a4560;
+    --border: rgba(244, 241, 232, 0.10);
     --s1: #338ced;
     --s2: #e76624;
     --bar: #0e3d7e;
     --up: #53c556;
     --down: #eb6263;
-    --focus: #338ced;
+    --focus: #c9f24d;
+    --btn: #c9f24d;
+    --on-btn: #14213d;
+    --current: #f4f1e8;
+    --on-current: #14213d;
   }
 }
 * { box-sizing: border-box; }
@@ -41,17 +54,26 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 pre { background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; white-space: pre-wrap; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.top { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.brand { font-weight: 600; text-decoration: none; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: var(--brand-ink); color: var(--brand-paper); border-bottom: 3px solid var(--brand-lime); }
+.top :focus-visible { outline-color: var(--brand-lime); }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.03em; text-decoration: none; }
+.brand img { display: block; width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 0 0 1px rgba(244, 241, 232, 0.18); }
+.top button.link { color: var(--brand-paper); opacity: 0.85; }
+.top button.link:hover { opacity: 1; }
 main { max-width: 1080px; margin: 0 auto; padding: 20px; }
-footer { max-width: 1080px; margin: 0 auto; padding: 8px 20px 32px; color: var(--ink-2); font-size: 13px; }
-h1 { font-size: 24px; margin: 0 0 12px; }
-h2 { font-size: 18px; margin: 0 0 12px; }
+footer { max-width: 1080px; margin: 0 auto; padding: 8px 20px 32px; color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+footer svg { flex: none; width: 16px; height: 16px; }
+h1 { font-size: 26px; margin: 0 0 12px; letter-spacing: -0.03em; }
+h2 { font-size: 18px; margin: 0 0 12px; letter-spacing: -0.02em; }
 h3 { font-size: 15px; margin: 0 0 8px; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
 .card.narrow { max-width: 420px; margin: 48px auto; }
+.login { text-align: center; }
+.login .mark { display: block; width: 64px; height: 64px; margin: 8px auto 14px; border-radius: 14px; }
+.login .tagline { color: var(--ink-2); margin: -6px 0 20px; }
+.login form { text-align: left; }
 .card.danger { border-color: var(--down); }
 .note { color: var(--ink-2); margin: 0; }
 .note.small { font-size: 13px; margin: -8px 0 16px; }
@@ -64,8 +86,10 @@ form.inline { display: inline; }
 label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; }
 label.grow { flex: 1 1 240px; }
 input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; }
-button { font: inherit; font-weight: 600; color: #fff; background: var(--s1); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
-button.danger { background: var(--down); }
+button { font: inherit; font-weight: 600; color: var(--on-btn); background: var(--btn); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+button.danger { background: var(--down); color: #fff; }
+button:hover { filter: brightness(1.12); }
+button.link:hover { filter: none; }
 button.link { background: none; color: inherit; padding: 0; font-weight: 400; text-decoration: underline; }
 
 .sites { list-style: none; margin: 0; padding: 0; }
@@ -77,7 +101,7 @@ button.link { background: none; color: inherit; padding: 0; font-weight: 400; te
 .filters { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
 .filters a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--ink-2); }
 .filters a:hover { background: var(--grid); }
-.filters a[aria-current], .filters summary[aria-current] { background: var(--surface); color: var(--ink); font-weight: 600; border: 1px solid var(--border); }
+.filters a[aria-current], .filters summary[aria-current] { background: var(--current); color: var(--on-current); font-weight: 600; }
 .filters details.custom { position: relative; }
 .filters summary { list-style: none; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); cursor: pointer; }
 .filters summary::-webkit-details-marker { display: none; }
@@ -92,7 +116,7 @@ button.link { background: none; color: inherit; padding: 0; font-weight: 400; te
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
 .tile .label { color: var(--ink-2); font-size: 13px; }
-.tile .value { font-size: clamp(22px, 2.4vw, 32px); font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.tile .value { font-size: clamp(22px, 2.4vw, 32px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .delta { font-size: 13px; color: var(--ink-2); }
 .delta.good { color: var(--up); }
 .delta.bad { color: var(--down); }
