@@ -35,3 +35,16 @@ test('only the hash of the session token is stored', () => {
   const s = auth.login(db, 'admin', 'a long enough password');
   assert.ok(!db.prepare('SELECT token_hash FROM sessions').get().token_hash.includes(s.token));
 });
+
+test('a password can be set from a hash, and an unchanged hash keeps sessions', () => {
+  const { db } = freshDb();
+  const hash = auth.hashPassword('a long enough password');
+  assert.throws(() => auth.setPasswordHash(db, 'admin', 'plaintext'));
+  assert.strictEqual(auth.setPasswordHash(db, 'admin', hash), true);
+  const s = auth.login(db, 'admin', 'a long enough password');
+  assert.ok(s);
+  assert.strictEqual(auth.setPasswordHash(db, 'admin', hash), false);
+  assert.ok(auth.session(db, s.token), 'a restart with the same hash keeps logins');
+  auth.setPasswordHash(db, 'admin', auth.hashPassword('another long password'));
+  assert.strictEqual(auth.session(db, s.token), null);
+});

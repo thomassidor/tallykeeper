@@ -17,9 +17,9 @@ Thomas decided these on 2026-12-13:
   - goals.
 - **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events later.
 - **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. The code is CommonJS, tested with `node --test`, in the same style as sitekeeper. Keep dependencies minimal; `maxmind` is the only one.
-- **Where it runs:** a Docker image on GHCR, run with compose on the Hetzner server through sitekeeper's dynamic-sites phase. That phase is not built yet; it is the next step and belongs in the sitekeeper repo.
+- **Where it runs:** a public Docker image on GHCR (`ghcr.io/thomassidor/eventkeeper`), configured by env (`EK_SITES`, `EK_ADMIN_PASSWORD_HASH`) because sitekeeper's compose helper allows no `exec`, run with compose on the Hetzner server through sitekeeper's dynamic-sites phase. That phase is not built yet; it is the next step and belongs in the sitekeeper repo.
 - **Ingest:** a same-origin proxy. Each site's Caddy block proxies `/_ek/*` to eventkeeper, switched on by an `analytics:` key in sitekeeper's `site.yaml`.
-- **Dashboard:** server-rendered, with a login just for Thomas, on eventkeeper's own subdomain. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
+- **Dashboard:** server-rendered, with a login just for Thomas, at stats.thomassidor.com. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 
 ## Not decided yet
 
@@ -28,9 +28,8 @@ Ask Thomas before settling any of these:
 - sessions, bounce rate and visit duration;
 - shared read-only dashboard links;
 - an SDK for apps (barleybay, Homey apps);
-- moving barleybay.net off Aptabase;
-- the eventkeeper subdomain.
-
+- moving barleybay.net off Aptabase.
+- 
 ## On the buildbox
 
 This repo is cloned on Thomas's NAS build box at `/work/eventkeeper` and worked on through Claude Code's Remote Control there. The box gives it:

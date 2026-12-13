@@ -26,7 +26,19 @@ When eventkeeper runs behind a reverse proxy, it uses the proxy's `X-Forwarded-F
 
 ### With Docker
 
-See [`Dockerfile`](Dockerfile) and [`compose.example.yaml`](compose.example.yaml). Images are built from version tags by [`.github/workflows/image.yml`](.github/workflows/image.yml).
+See [`Dockerfile`](Dockerfile) and [`compose.example.yaml`](compose.example.yaml). Images are built from version tags by [`.github/workflows/image.yml`](.github/workflows/image.yml) and published as `ghcr.io/thomassidor/eventkeeper:<version>`.
+
+A deployment that can't run commands in the container sets things up from the environment:
+
+| Variable | What it does |
+|---|---|
+| `EK_SITES` | Comma-separated domains. Any that are missing are added at start. None are ever removed; sites are deleted from the dashboard. |
+| `EK_ADMIN_PASSWORD_HASH` | Sets the dashboard login. Make one with `eventkeeper admin hash-password`; it's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
+| `EK_ADMIN_USERNAME` | The login's name. Default `admin`. |
+| `EK_TRUST_PROXY` | `all` when only the reverse proxy can reach the port (published on 127.0.0.1); otherwise a list of proxy addresses. |
+| `EK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
+
+`EK_DATA`, `EK_HOST`, `EK_PORT` and `EK_GEOIP` are already set in the image.
 
 ## Track a site
 

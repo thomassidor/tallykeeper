@@ -72,3 +72,11 @@ test('the app API takes an authenticated site and skips the bot filter', () => {
   assert.strictEqual(row.path, '/onboard');
   assert.strictEqual(row.browser, null);
 });
+
+test('ensureSites adds missing sites and never removes any', () => {
+  const { ensureSites, listSites } = require('../lib/sites');
+  const { db } = freshDb(['example.com']);
+  assert.deepStrictEqual(ensureSites(db, ['example.com', 'www.Other.org']), ['other.org']);
+  assert.deepStrictEqual(ensureSites(db, ['other.org']), []);
+  assert.deepStrictEqual(listSites(db).map((s) => s.domain), ['example.com', 'other.org']);
+});
