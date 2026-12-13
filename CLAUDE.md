@@ -15,9 +15,10 @@ Thomas decided these on 2026-12-13:
   - browser, OS, device and country buckets;
   - outbound links and downloads;
   - goals.
+- **Visits** (added 2026-12-13, 0.2.0): an event joins the visitor's visit if it comes less than 30 minutes after their previous one. Each event stores `session_start` and the visit's landing referrer and UTM tags, so filters select whole visits.
 - **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events later.
 - **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. The code is CommonJS, tested with `node --test`, in the same style as sitekeeper. Keep dependencies minimal; `maxmind` is the only one.
-- **Where it runs:** a public Docker image on GHCR (`ghcr.io/thomassidor/eventkeeper`), configured by env (`EK_SITES`, `EK_ADMIN_PASSWORD_HASH`) because sitekeeper's compose helper allows no `exec`, run with compose on the Hetzner server through sitekeeper's dynamic-sites phase. That phase is not built yet; it is the next step and belongs in the sitekeeper repo.
+- **Where it runs:** a public Docker image on GHCR (`ghcr.io/thomassidor/eventkeeper`), configured by env (`EK_SITES`, `EK_ADMIN_PASSWORD_HASH`) because sitekeeper's compose helper allows no `exec`, run with compose on the Hetzner server by sitekeeper (live since 2026-12-13, as uid 10380, data in /data). A release is a `v*` tag here, then `hostctl app deploy eventkeeper --tag <version>` in sitekeeper.
 - **Ingest:** a same-origin proxy. Each site's Caddy block proxies `/_ek/*` to eventkeeper, switched on by an `analytics:` key in sitekeeper's `site.yaml`.
 - **Dashboard:** server-rendered, with a login just for Thomas, at stats.thomassidor.com. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 
@@ -25,9 +26,8 @@ Thomas decided these on 2026-12-13:
 
 Ask Thomas before settling any of these:
 - passkey login;
-- sessions, bounce rate and visit duration;
 - shared read-only dashboard links;
-- an SDK for apps (barleybay, Homey apps);
+- publishing `sdk/` to npm, and which apps use it first;
 - moving barleybay.net off Aptabase.
 
 ## On the buildbox

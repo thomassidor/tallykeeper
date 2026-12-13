@@ -13,11 +13,12 @@ Each event is one row with these fields (see `lib/schema.sql`):
 | Time | 2026-12-13 10:04 | When the server received the event |
 | Event name | `pageview`, `Signup` | Sent by the page |
 | Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server. |
-| Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL |
-| UTM source, medium, campaign | `newsletter` | Taken from the page URL's `utm_*` parameters |
+| Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
+| UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit |
 | Browser, OS, device type | `Firefox`, `Android`, `Mobile` | Coarse groups taken from the user agent. The user agent itself is thrown away. |
 | Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. |
 | Visitor | 16 random-looking bytes | The daily visitor hash: see below |
+| Visit start | 2026-12-13 10:01 | When the visit this event belongs to began. A visit ends after 30 minutes without events. |
 | Properties | `{"plan": "pro"}` | Whatever the site attaches to a custom event. There are at most 10, and they are short. |
 
 ## What is never stored or logged
@@ -46,6 +47,8 @@ The **daily salt** is 32 random bytes. A new one is made every day (UTC), and th
 - The same person on two sites gets two unrelated hashes, because the site is part of the hash.
 
 The trade-off: a person who visits on two days counts as two visitors, and "unique visitors" over a month is really the sum of daily uniques. The dashboard says so.
+
+**Visits** (for bounce rate, visit duration, and entry and exit pages) use the same hash. An event joins the visit of an earlier event with the same hash if that event came less than 30 minutes before. Visits add no new information: the daily hash already links the same day's events, and a visit never spans two days.
 
 ## Why no consent banner should be needed
 

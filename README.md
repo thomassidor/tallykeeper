@@ -1,6 +1,6 @@
 # eventkeeper
 
-Privacy- and GDPR-first web analytics you host yourself: page views, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
+Privacy- and GDPR-first web analytics you host yourself: page views, visits, bounce rate, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
 
 - **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
@@ -78,6 +78,12 @@ eventkeeper('Signup', { plan: 'pro' });
 
 Properties are a flat object of at most 10 strings, numbers or booleans, each value up to 100 characters. Don't put personal data in them.
 
+### The dashboard
+
+- **Periods:** today, the last 7, 30 or 90 days, the last 12 months, or a custom range. Changes are shown against the period of the same length before it.
+- **Visits:** a visit ends after 30 minutes without activity. A bounce is a visit with one page view and nothing else. Visit duration runs from the first event to the last, so the time spent on the last page isn't counted.
+- **Filters:** click any page, referrer, country, device, browser, OS or campaign to filter the whole dashboard by it. Filters stack, and each one is removed from the chips above the numbers. Referrer and UTM filters select whole visits, because a visit keeps its landing page's source on every event.
+
 ### Goals
 
 Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
@@ -91,6 +97,8 @@ Goals are set per site in the dashboard. A goal is either a custom event name or
 ```
 
 **`POST /api/v1/event`**: for apps and servers. It needs the header `X-Site-Key: ek_…`, which the site's settings page shows. The body is the same, with `path` in place of `u` if you like. These events skip the bot filter and the browser/OS buckets.
+
+For apps, [`sdk/`](sdk/README.md) has a small client for this endpoint with no dependencies, for Node and browsers.
 
 **`GET /healthz`**: returns `ok`.
 

@@ -4,34 +4,83 @@ const assert = require('node:assert');
 const { ingest } = require('../lib/ingest');
 const q = require('../lib/queries');
 const { addGoal, listGoals } = require('../lib/sites');
-const { period, localMidnight } = require('../lib/time');
+const { period, localMidnight, customPeriod } = require('../lib/time');
 const { runJobs } = require('../lib/retention');
 const { freshDb, FIREFOX, IPHONE } = require('./helpers');
 
 const NOW = Date.UTC(2026, 11, 13, 10); // 11:00 in Copenhagen
 const TZ = 'Europe/Copenhagen';
+const plain = (rows) => rows.map((r) => ({ ...r }));
 
-function seed(db) {
-  const hit = (ip, ua, n, u, p, ts = NOW) => ingest(JSON.stringify({ n, u, p }), { db, geo: null, ip, ua, now: ts });
-  hit('10.0.0.1', FIREFOX, 'pageview', 'https://example.com/');
-  hit('10.0.0.1', FIREFOX, 'pageview', 'https://example.com/pricing');
-  hit('10.0.0.1', FIREFOX, 'Signup', 'https://example.com/pricing', { plan: 'pro' });
-  hit('10.0.0.2', IPHONE, 'pageview', 'https://example.com/');
-  hit('10.0.0.2', IPHONE, 'pageview', 'https://example.com/blog/a');
-  hit('10.0.0.3', IPHONE, 'pageview', 'https://example.com/', null, NOW - 86400e3); // yesterday
+function hit(db, ip, ua, n, u, { p, r, ts = NOW } = {}) {
+  return ingest(JSON.stringify({ n, u, p, r }), { db, geo: null, ip, ua, now: ts });
 }
 
-test('summary, breakdowns, events and props', () => {
+function seed(db) {
+  // Visitor 1: a visit of two page views and a signup, from news.ycombinator.com.
+  hit(db, '10.0.0.1', FIREFOX, 'pageview', 'https://example.com/', { r: 'https://news.ycombinator.com/' });
+  hit(db, '10.0.0.1', FIREFOX, 'pageview', 'https://example.com/pricing', { ts: NOW + 60e3 });
+  hit(db, '10.0.0.1', FIREFOX, 'Signup', 'https://example.com/pricing', { p: { plan: 'pro' }, ts: NOW + 90e3 });
+  // Visitor 2: one visit of two page views, then a bounce an hour later.
+  hit(db, '10.0.0.2', IPHONE, 'pageview', 'https://example.com/');
+  hit(db, '10.0.0.2', IPHONE, 'pageview', 'https://example.com/blog/a', { ts: NOW + 30e3 });
+  hit(db, '10.0.0.2', IPHONE, 'pageview', 'https://example.com/blog/b', { ts: NOW + 3600e3 });
+  // Visitor 3: yesterday.
+  hit(db, '10.0.0.3', IPHONE, 'pageview', 'https://example.com/', { ts: NOW - 86400e3 });
+}
+
+const today = (site, filters = {}) => {
+  const p = period('today', NOW, TZ);
+  return { siteId: site.id, from: p.from, to: p.to, filters };
+};
+
+test('summary, visits, bounce rate and duration', () => {
   const { db, sites } = freshDb();
   seed(db);
-  const p = period('today', NOW, TZ);
-  const sum = q.summary(db, sites[0].id, p.from, p.to);
-  assert.deepStrictEqual(sum, { visitors: 2, pageviews: 4, events: 1 });
-  const pages = q.breakdown(db, sites[0].id, p.from, p.to, 'path');
-  assert.deepStrictEqual({ ...pages[0] }, { value: '/', visitors: 2, count: 2 });
-  assert.deepStrictEqual(q.customEvents(db, sites[0].id, p.from, p.to).map((r) => ({ ...r })), [{ value: 'Signup', visitors: 1, count: 1 }]);
-  assert.deepStrictEqual(q.eventProps(db, sites[0].id, p.from, p.to, 'Signup').map((r) => ({ ...r })), [{ key: 'plan', value: 'pro', visitors: 1, count: 1 }]);
-  assert.throws(() => q.breakdown(db, sites[0].id, p.from, p.to, 'visitor; DROP TABLE events'));
+  const sum = q.summary(db, today(sites[0]));
+  assert.deepStrictEqual(sum, { visitors: 2, pageviews: 5, events: 1, visits: 3, bounceRate: 1 / 3, visitDuration: Math.round((90e3 + 30e3 + 0) / 3) });
+});
+
+test('a visit keeps its landing referrer, and filters select whole visits', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  const refs = db.prepare("SELECT referrer FROM events WHERE ts BETWEEN ? AND ?").all(NOW, NOW + 90e3);
+  assert.ok(refs.length >= 3);
+  const hn = q.summary(db, today(sites[0], { referrer: 'news.ycombinator.com' }));
+  assert.deepStrictEqual([hn.visitors, hn.pageviews, hn.events, hn.visits], [1, 2, 1, 1]);
+  const direct = q.summary(db, today(sites[0], { referrer: null }));
+  assert.deepStrictEqual([direct.visitors, direct.visits], [1, 2]);
+  const mobile = q.breakdown(db, today(sites[0], { device: 'Mobile' }), 'path');
+  assert.deepStrictEqual(mobile.map((r) => r.value).sort(), ['/', '/blog/a', '/blog/b']);
+});
+
+test('entry and exit pages', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  assert.deepStrictEqual(plain(q.visitPages(db, today(sites[0]), 'entry')),
+    [{ value: '/', visits: 2, visitors: 2 }, { value: '/blog/b', visits: 1, visitors: 1 }]);
+  const exits = plain(q.visitPages(db, today(sites[0]), 'exit')).map((r) => r.value).sort();
+  assert.deepStrictEqual(exits, ['/blog/a', '/blog/b', '/pricing']);
+  // A page filter keeps whole visits: the visits that included /pricing entered on /.
+  assert.deepStrictEqual(plain(q.visitPages(db, today(sites[0], { path: '/pricing' }), 'entry')), [{ value: '/', visits: 1, visitors: 1 }]);
+});
+
+test('breakdowns, events and props', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  const r = today(sites[0]);
+  assert.deepStrictEqual({ ...q.breakdown(db, r, 'path')[0] }, { value: '/', visitors: 2, count: 2 });
+  assert.deepStrictEqual(plain(q.customEvents(db, r)), [{ value: 'Signup', visitors: 1, count: 1 }]);
+  assert.deepStrictEqual(plain(q.eventProps(db, r, 'Signup')), [{ key: 'plan', value: 'pro', visitors: 1, count: 1 }]);
+  assert.throws(() => q.breakdown(db, r, 'visitor; DROP TABLE events'));
+});
+
+test('unknown filter keys are ignored, not put in SQL', () => {
+  const s = q.scope({ siteId: 1, from: 0, to: 1, filters: { 'x; DROP TABLE events': 'y', country: 'DK' } });
+  assert.ok(!s.sql.includes('DROP'));
+  assert.deepStrictEqual(s.params, [1, 0, 1, 'DK']);
+  const f = q.parseFilters(new URLSearchParams('f.referrer=&f.country=DK&f.evil=1&period=7d'));
+  assert.deepStrictEqual(f, { referrer: null, country: 'DK' });
 });
 
 test('goals and conversion rates', () => {
@@ -40,8 +89,7 @@ test('goals and conversion rates', () => {
   addGoal(db, sites[0].id, 'event', 'Signup');
   addGoal(db, sites[0].id, 'path', '/blog/*');
   addGoal(db, sites[0].id, 'path', '/pric?ng');
-  const p = period('today', NOW, TZ);
-  const g = q.goals(db, sites[0].id, p.from, p.to, listGoals(db, sites[0].id), 2);
+  const g = q.goals(db, today(sites[0]), listGoals(db, sites[0].id), 2);
   const by = Object.fromEntries(g.map((x) => [x.match, x]));
   assert.strictEqual(by.Signup.visitors, 1);
   assert.strictEqual(by.Signup.rate, 0.5);
@@ -53,11 +101,11 @@ test('timeseries buckets by local day and counts uniques per bucket', () => {
   const { db, sites } = freshDb();
   seed(db);
   const p = period('7d', NOW, TZ);
-  const s = q.timeseries(db, sites[0].id, p);
+  const s = q.timeseries(db, { siteId: sites[0].id, from: p.from, to: p.to }, p);
   assert.strictEqual(s.length, 7);
   assert.strictEqual(s[6].label, '2026-12-13');
   assert.deepStrictEqual([s[5].visitors, s[5].pageviews], [1, 1]);
-  assert.deepStrictEqual([s[6].visitors, s[6].pageviews], [2, 4]);
+  assert.deepStrictEqual([s[6].visitors, s[6].pageviews], [2, 5]);
 });
 
 test('periods follow local midnight across DST', () => {
@@ -68,11 +116,26 @@ test('periods follow local midnight across DST', () => {
   assert.strictEqual(period('12mo', NOW, TZ).buckets.length, 12);
 });
 
+test('custom ranges: by day, by month, and bad input falls back', () => {
+  const c = period('custom', NOW, TZ, { from: '2026-11-01', to: '2026-11-30' });
+  assert.strictEqual(c.name, 'custom');
+  assert.strictEqual(c.buckets.length, 30);
+  assert.strictEqual(c.from, localMidnight(2026, 11, 1, TZ));
+  assert.strictEqual(c.to, localMidnight(2026, 12, 1, TZ));
+  const long = customPeriod('2026-01-15', '2026-12-13', TZ);
+  assert.strictEqual(long.bucket, 'month');
+  assert.deepStrictEqual([long.buckets[0].label, long.buckets.at(-1).label, long.buckets.length], ['2026-01', '2026-12', 12]);
+  assert.strictEqual(long.buckets[0].start, long.from);
+  assert.strictEqual(customPeriod('2026-12-13', '2026-12-01', TZ), null);
+  assert.strictEqual(customPeriod('nope', '2026-12-01', TZ), null);
+  assert.strictEqual(period('custom', NOW, TZ, { from: 'x', to: 'y' }).name, '30d');
+});
+
 test('retention deletes old events and old salts', () => {
   const { db, sites } = freshDb();
   seed(db);
   db.prepare('UPDATE sites SET retention_days = 1 WHERE id = ?').run(sites[0].id);
-  const r = runJobs(db, NOW + 86400e3 + 1);
-  assert.strictEqual(r.events, 6);
+  const r = runJobs(db, NOW + 86400e3 + 3600e3 + 1);
+  assert.strictEqual(r.events, 7);
   assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salts').get().n, 1);
 });

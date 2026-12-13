@@ -1,0 +1,9 @@
+{
+  "name": "eventkeeper-client",
+  "version": "0.1.0",
+  "description": "Send events from apps and servers to eventkeeper, the privacy-first analytics.",
+  "license": "AGPL-3.0-only",
+  "main": "eventkeeper-client.js",
+  "files": ["eventkeeper-client.js", "README.md"],
+  "engines": { "node": ">=16" }
+}
