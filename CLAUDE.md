@@ -29,7 +29,6 @@ Ask Thomas before settling any of these:
 - shared read-only dashboard links;
 - an SDK for apps (barleybay, Homey apps);
 - moving barleybay.net off Aptabase.
-- 
 ## On the buildbox
 
 This repo is cloned on Thomas's NAS build box at `/work/eventkeeper` and worked on through Claude Code's Remote Control there. The box gives it:
