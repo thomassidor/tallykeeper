@@ -60,6 +60,7 @@ A deployment that can't run commands in the container sets things up from the en
 | `TK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
 | `TK_BACKUPS` | Writes a consistent copy of the database to `/data/backups` each day and keeps the newest N (for example `7`). Copies hold no salt and no logins. Back up those files rather than the live database. |
+| `TK_INSECURE_COOKIES` | `1` lets the login cookie work over plain HTTP, like `--insecure-cookies`. |
 | `TK_REFERRER_BLOCKLIST` | Comma-separated referrer hosts to drop, on top of the built-in referrer-spam list. |
 
 `TK_DATA`, `TK_HOST`, `TK_PORT`, `TK_GEOIP` and `TK_GEOIP_UPDATE` are already set in the image.

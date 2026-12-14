@@ -55,7 +55,7 @@
     <div><b>0</b><span>cookies, or anything else stored in the browser</span></div>
     <div><b>0</b><span>IP addresses or user agents stored or logged</span></div>
     <div><b>1</b><span>Node process and one SQLite file</span></div>
-    <div><b>~1.5&nbsp;KB</b><span>tracker, gzipped, served from your own site</span></div>
+    <div><b>~2.5&nbsp;KB</b><span>tracker, gzipped, served from your own site</span></div>
   </div>
 </section>
 
@@ -97,6 +97,7 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
           <li><b>Browser, OS and device type</b> in coarse groups</li>
           <li><b>Country</b>, looked up on the server in a local file</li>
           <li><b>The daily visitor hash</b> and when the visit began</li>
+          <li><b>Time in use and scroll depth</b> per page view, the depth in steps of 10%</li>
           <li><b>Custom event names</b> and up to 10 short properties</li>
         </ul>
       </div>
@@ -113,6 +114,7 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
         </ul>
       </div>
     </div>
+    <p class="aside">Personal data sent by mistake, such as an email address in a path or a token in a property, is replaced on the server before anything is stored. Paths can be left untracked or counted as one page, and with <code>data-respect-gpc</code> the tracker sends nothing for visitors whose browser asks not to be tracked.</p>
     <p class="aside">Events are deleted after each site's retention period (730 days by default), and a site and everything in it can be deleted at any time. Privacy comes first: when a feature and privacy conflict, the feature goes or changes.</p>
   </div>
 </section>
@@ -123,13 +125,17 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
     <h2>The numbers a site owner actually looks at.</h2>
     <ul class="grid">
       <li><h3>Visitors and visits</h3><p>Unique visitors per day, visits, page views, bounce rate and visit duration, each against the period before.</p></li>
-      <li><h3>Pages</h3><p>Top pages, and where visits start and end.</p></li>
+      <li><h3>Every site at once</h3><p>A start page with each site's visitors, top page and top source, and what stands out: spikes, new referrers, broken links, quiet sites.</p></li>
+      <li><h3>Pages</h3><p>Top pages with time in use and scroll depth, and where visits start and end.</p></li>
       <li><h3>Sources</h3><p>Referring sites and UTM campaigns, kept per visit so a filter selects whole visits.</p></li>
       <li><h3>Audience</h3><p>Countries, devices, browsers and operating systems, in buckets.</p></li>
       <li><h3>Events and goals</h3><p>Custom events from an HTML attribute or one line of JavaScript, and goals with conversion rates.</p></li>
+      <li><h3>Funnels</h3><p>Up to 8 steps of pages and events, with how many visitors dropped off at each one.</p></li>
+      <li><h3>Annotations</h3><p>Notes on the chart, such as a deploy or a launch, added by hand or from a script.</p></li>
       <li><h3>Links out</h3><p>Clicks on outbound links and file downloads, without their query strings.</p></li>
       <li><h3>Filters</h3><p>Click any page, source, country or device to filter the whole dashboard by it. Filters stack.</p></li>
       <li><h3>Apps too</h3><p>A small JSON API with a per-site key, and a client with no dependencies, so apps can send events.</p></li>
+      <li><h3>Stats API and export</h3><p>A read-only API with tokens for widgets and scripts, and CSV export of any view. Counts only.</p></li>
     </ul>
   </div>
 </section>
@@ -145,7 +151,7 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
 <pre><code><span class="c"># compose.yaml</span>
 services:
   tallykeeper:
-    image: ghcr.io/thomassidor/tallykeeper:0.2.1
+    image: ghcr.io/thomassidor/tallykeeper:0.6.0
     ports: ["127.0.0.1:4380:4322"]
     environment:
       TK_SITES: example.com
