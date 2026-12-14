@@ -7,7 +7,7 @@ const path = require('node:path');
 const { autoUpdate, newest, openGeo, MAX_AGE } = require('../lib/geo');
 
 function tmp() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ek-geo-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'tk-geo-'));
 }
 
 function touch(file, ageMs) {

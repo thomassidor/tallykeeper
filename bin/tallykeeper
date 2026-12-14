@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --disable-warning=ExperimentalWarning
 'use strict';
-// eventkeeper: privacy-first analytics. See README.md and PRIVACY.md.
+// tallykeeper: privacy-first analytics. See README.md and PRIVACY.md.
 
 const path = require('node:path');
 
@@ -21,9 +21,9 @@ function parseArgs(argv) {
 
 const { args, opts } = parseArgs(process.argv.slice(2));
 const env = process.env;
-const dataDir = path.resolve(opts.data || env.EK_DATA || 'data');
-const dbFile = path.join(dataDir, 'eventkeeper.db');
-const geoFile = path.resolve(opts.geoip || env.EK_GEOIP || path.join(dataDir, 'dbip-country-lite.mmdb'));
+const dataDir = path.resolve(opts.data || env.TK_DATA || 'data');
+const dbFile = path.join(dataDir, 'tallykeeper.db');
+const geoFile = path.resolve(opts.geoip || env.TK_GEOIP || path.join(dataDir, 'dbip-country-lite.mmdb'));
 
 function openDb() {
   return require('../lib/db').open(dbFile);
@@ -62,27 +62,27 @@ function readPassword(prompt) {
   });
 }
 
-const USAGE = `usage: eventkeeper <command>
+const USAGE = `usage: tallykeeper <command>
 
   serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all]
         [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
         [--insecure-cookies] [--demo]
   admin set-password [--username admin]   (reads the password from stdin when piped)
-  admin hash-password                      print a hash for EK_ADMIN_PASSWORD_HASH
+  admin hash-password                      print a hash for TK_ADMIN_PASSWORD_HASH
   site add <domain> | site list | site remove <domain>
   geoip fetch                              download the DB-IP Lite country database
   backup <file>                            write a consistent copy of the database
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
 
-Every option can also be set in the environment: EK_HOST, EK_PORT, EK_DATA,
-EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_GEOIP_UPDATE=1, EK_BACKUPS, EK_INSECURE_COOKIES=1.
+Every option can also be set in the environment: TK_HOST, TK_PORT, TK_DATA,
+TK_TRUST_PROXY, TK_TZ, TK_GEOIP, TK_GEOIP_UPDATE=1, TK_BACKUPS, TK_INSECURE_COOKIES=1.
 --geoip-update downloads a new country database into the data directory when
 the one in use is more than a month old (checked daily). --backups N writes a
 copy to <data>/backups each day and keeps the newest N. Copies hold no salt
 and no logins.
-For deployments: EK_SITES=a.com,b.org adds missing sites at start (never
-removes any); EK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
-EK_ADMIN_USERNAME (default admin).`;
+For deployments: TK_SITES=a.com,b.org adds missing sites at start (never
+removes any); TK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
+TK_ADMIN_USERNAME (default admin).`;
 
 async function main() {
   const [cmd, sub, arg] = args;
@@ -92,36 +92,36 @@ async function main() {
     const { openGeo } = require('../lib/geo');
     const { schedule } = require('../lib/retention');
     const { isValidTz } = require('../lib/time');
-    const host = opts.host || env.EK_HOST || '127.0.0.1';
-    const port = Number(opts.port || env.EK_PORT || 4322);
-    const tz = opts.tz || env.EK_TZ || 'Europe/Copenhagen';
+    const host = opts.host || env.TK_HOST || '127.0.0.1';
+    const port = Number(opts.port || env.TK_PORT || 4322);
+    const tz = opts.tz || env.TK_TZ || 'Europe/Copenhagen';
     if (!isValidTz(tz)) throw new Error(`unknown time zone: ${tz}`);
-    const trustRaw = opts['trust-proxy'] || env.EK_TRUST_PROXY || '127.0.0.1,::1';
+    const trustRaw = opts['trust-proxy'] || env.TK_TRUST_PROXY || '127.0.0.1,::1';
     const trustProxy = trustRaw === 'all' ? 'all' : trustRaw.split(',').map((s) => s.trim()).filter(Boolean);
-    const secureCookies = !(opts['insecure-cookies'] || env.EK_INSECURE_COOKIES === '1');
+    const secureCookies = !(opts['insecure-cookies'] || env.TK_INSECURE_COOKIES === '1');
     const db = openDb();
     // Declarative setup for deployments that can't run CLI commands in the container.
-    if (env.EK_SITES) {
-      const added = require('../lib/sites').ensureSites(db, env.EK_SITES.split(',').map((s) => s.trim()).filter(Boolean));
-      if (added.length) console.log(`Added site(s) from EK_SITES: ${added.join(', ')}`);
+    if (env.TK_SITES) {
+      const added = require('../lib/sites').ensureSites(db, env.TK_SITES.split(',').map((s) => s.trim()).filter(Boolean));
+      if (added.length) console.log(`Added site(s) from TK_SITES: ${added.join(', ')}`);
     }
-    if (env.EK_ADMIN_PASSWORD_HASH) {
-      const user = env.EK_ADMIN_USERNAME || 'admin';
-      if (require('../lib/auth').setPasswordHash(db, user, env.EK_ADMIN_PASSWORD_HASH)) console.log(`Set the password of ${user} from EK_ADMIN_PASSWORD_HASH.`);
+    if (env.TK_ADMIN_PASSWORD_HASH) {
+      const user = env.TK_ADMIN_USERNAME || 'admin';
+      if (require('../lib/auth').setPasswordHash(db, user, env.TK_ADMIN_PASSWORD_HASH)) console.log(`Set the password of ${user} from TK_ADMIN_PASSWORD_HASH.`);
     }
     // --geoip-update keeps a fresh copy in the data directory, next to (and
     // preferred over, once newer) the file the image was built with.
-    const geoUpdate = opts['geoip-update'] || env.EK_GEOIP_UPDATE === '1';
+    const geoUpdate = opts['geoip-update'] || env.TK_GEOIP_UPDATE === '1';
     const freshGeo = path.join(dataDir, 'dbip-country-lite.mmdb');
     const geoFiles = [...new Set([geoFile, freshGeo])];
     const geo = await openGeo(geoFiles);
     if (geoUpdate) require('../lib/geo').autoUpdate(geo, freshGeo, { files: geoFiles });
     schedule(db);
-    const keepBackups = Number(opts.backups || env.EK_BACKUPS || 0);
+    const keepBackups = Number(opts.backups || env.TK_BACKUPS || 0);
     if (keepBackups > 0) require('../lib/backup').schedule(db, path.join(dataDir, 'backups'), keepBackups);
     const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
     server.listen(port, host, () => {
-      console.log(`eventkeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
+      console.log(`tallykeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
     });
     const stop = () => server.close(() => { db.close(); process.exit(0); });
     process.on('SIGTERM', stop);
@@ -172,7 +172,7 @@ async function main() {
   }
 
   if (cmd === 'backup') {
-    if (!sub) throw new Error('usage: eventkeeper backup <file>');
+    if (!sub) throw new Error('usage: tallykeeper backup <file>');
     const r = require('../lib/backup').backup(openDb(), path.resolve(sub));
     console.log(`Wrote ${r.file} (${(r.bytes / 1e6).toFixed(1)} MB).`);
     return;
@@ -189,6 +189,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`eventkeeper: ${err.message}`);
+  console.error(`tallykeeper: ${err.message}`);
   process.exit(1);
 });

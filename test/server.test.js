@@ -27,16 +27,16 @@ async function loginCookie(base) {
 test('ingest endpoint takes text/plain beacons, serves the script, and has health', async () => {
   const t = await start();
   try {
-    const res = await fetch(`${t.base}/_ek/e`, {
+    const res = await fetch(`${t.base}/_tk/e`, {
       method: 'POST', headers: { 'Content-Type': 'text/plain', 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
       body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }),
     });
     assert.strictEqual(res.status, 202);
     assert.strictEqual(res.headers.get('access-control-allow-origin'), '*');
     assert.strictEqual(t.db.prepare('SELECT path FROM events').get().path, '/hello');
-    const bad = await fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: '{"n":"pageview","u":"https://nope.test/"}' });
+    const bad = await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: '{"n":"pageview","u":"https://nope.test/"}' });
     assert.strictEqual(bad.status, 404);
-    const script = await fetch(`${t.base}/_ek/script.js`);
+    const script = await fetch(`${t.base}/_tk/script.js`);
     assert.match(await script.text(), /sendBeacon/);
     assert.strictEqual((await fetch(`${t.base}/healthz`)).status, 200);
   } finally { await t.close(); }
@@ -94,7 +94,7 @@ test('X-Forwarded-For is only trusted from the proxy', () => {
 test('CSV export: the dashboard view as counts, logged in only, formulas defused', async () => {
   const t = await start();
   try {
-    const hit = (u) => fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u }) });
+    const hit = (u) => fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u }) });
     await hit('https://example.com/b?utm_source=%3DSUM(1)'); // lands first: the visit's source
     await hit('https://example.com/a');
     const url = `${t.base}/sites/example.com/export.csv?period=today`;
@@ -115,7 +115,7 @@ test('CSV export: the dashboard view as counts, logged in only, formulas defused
 test('the live count is on the dashboard and at /live, for logged-in users', async () => {
   const t = await start();
   try {
-    await fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }) });
+    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }) });
     assert.strictEqual((await fetch(`${t.base}/sites/example.com/live`, { redirect: 'manual' })).status, 303);
     const cookie = await loginCookie(t.base);
     const live = await fetch(`${t.base}/sites/example.com/live`, { headers: { Cookie: cookie } });

@@ -1,13 +1,13 @@
-# eventkeeper's visual identity
+# tallykeeper's visual identity
 
 ## The idea: a tally
 
 The mark is a tally of five: four strokes and one across. A tally counts things without saying
-anything about them, which is what eventkeeper does with visits. Line: **Counts, not people.**
+anything about them, which is what tallykeeper does with visits. Line: **Counts, not people.**
 
 - `mark.svg`: the mark, a navy tile with paper strokes and a lime cross-stroke. Use it from 16 px up.
 - `mark-mono.svg`: one colour (`currentColor`), for print, stamps and places where the tile won't fit.
-- `wordmark.svg`: mark and name side by side. The name is always lowercase: **eventkeeper**.
+- `wordmark.svg`: mark and name side by side. The name is always lowercase: **tallykeeper**.
 
 Keep clear space of a quarter of the tile around the mark. Don't recolour the strokes, rotate the
 tile or add a sixth stroke.

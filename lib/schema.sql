@@ -1,4 +1,4 @@
--- eventkeeper schema. Read PRIVACY.md before adding a column: nothing that
+-- tallykeeper schema. Read PRIVACY.md before adding a column: nothing that
 -- identifies a person (IP address, full user agent, full URL with query
 -- string, full referrer URL, cookies, device IDs) is ever stored.
 

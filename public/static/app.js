@@ -1,4 +1,4 @@
-// eventkeeper dashboard: bar widths and the chart's hover/keyboard readout.
+// tallykeeper dashboard: bar widths and the chart's hover/keyboard readout.
 'use strict';
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('.bar[data-w]').forEach(function (el) {

@@ -1,14 +1,14 @@
 {
-  "name": "eventkeeper",
-  "version": "0.3.0",
+  "name": "tallykeeper",
+  "version": "0.4.0",
   "description": "Privacy- and GDPR-first web analytics: no cookies, no personal data, no consent banner.",
   "license": "AGPL-3.0-only",
   "private": true,
-  "bin": { "eventkeeper": "bin/eventkeeper" },
+  "bin": { "tallykeeper": "bin/tallykeeper" },
   "scripts": {
-    "start": "node bin/eventkeeper serve",
+    "start": "node bin/tallykeeper serve",
     "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.js'",
-    "geoip": "node bin/eventkeeper geoip fetch"
+    "geoip": "node bin/tallykeeper geoip fetch"
   },
   "engines": { "node": ">=22.13" },
   "dependencies": {

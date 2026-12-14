@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>eventkeeper demo page</title>
-<script defer src="/_ek/script.js" data-domain="demo.local" data-debug data-outbound data-downloads></script>
+<title>tallykeeper demo page</title>
+<script defer src="/_tk/script.js" data-domain="demo.local" data-debug data-outbound data-downloads></script>
 </head>
 <body>
-<h1>eventkeeper demo page</h1>
+<h1>tallykeeper demo page</h1>
 <p>Each click below sends an event to the site <code>demo.local</code>. Add that site first:
-<code>bin/eventkeeper site add demo.local</code>.</p>
-<p><button data-ek-event="Signup" data-ek-prop-plan="pro">Custom event: Signup (plan=pro)</button></p>
+<code>bin/tallykeeper site add demo.local</code>.</p>
+<p><button data-tk-event="Signup" data-tk-prop-plan="pro">Custom event: Signup (plan=pro)</button></p>
 <p><a href="https://example.org/somewhere?secret=1">Outbound link</a></p>
-<p><a href="/_ek/demo/files/report.pdf" id="dl">File download</a></p>
-<p><button id="spa">SPA navigation to /_ek/demo/next</button></p>
-<script src="/_ek/demo.js"></script>
+<p><a href="/_tk/demo/files/report.pdf" id="dl">File download</a></p>
+<p><button id="spa">SPA navigation to /_tk/demo/next</button></p>
+<script src="/_tk/demo.js"></script>
 </body>
 </html>

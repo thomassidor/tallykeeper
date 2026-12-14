@@ -1,6 +1,6 @@
 # Privacy
 
-eventkeeper puts privacy first. When a feature and privacy conflict, privacy wins and the feature goes or changes. This page says exactly what eventkeeper stores, what it never stores, and why. It also explains why a site using it shouldn't need a consent banner, and what to put in a site's privacy notice.
+tallykeeper puts privacy first. When a feature and privacy conflict, privacy wins and the feature goes or changes. This page says exactly what tallykeeper stores, what it never stores, and why. It also explains why a site using it shouldn't need a consent banner, and what to put in a site's privacy notice.
 
 This is a technical description, not legal advice. Whoever runs a site is the data controller for that site, and the decision is theirs.
 
@@ -30,9 +30,9 @@ Each event is one row with these fields (see `lib/schema.sql`):
 - Device IDs, advertising IDs or fingerprints. The tracker reads no screen size, fonts, canvas or similar.
 - Anything that follows a person across days or across sites
 
-The eventkeeper server writes no access log.
+The tallykeeper server writes no access log.
 
-Backups, when turned on (`EK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
+Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
 
 ## Counting unique visitors without cookies
 
@@ -45,7 +45,7 @@ visitor = sha256(daily salt + site + IP address + user agent), cut to 16 bytes
 The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight. Afterwards:
 
 - Within one day, one browser on one network counts as one visitor on one site.
-- On the next day, the same person gets a different hash that can't be linked to the old one, by anyone, including whoever runs eventkeeper. The salt that could recompute it no longer exists.
+- On the next day, the same person gets a different hash that can't be linked to the old one, by anyone, including whoever runs tallykeeper. The salt that could recompute it no longer exists.
 - The same person on two sites gets two unrelated hashes, because the site is part of the hash.
 
 The trade-off: a person who visits on two days counts as two visitors, and "unique visitors" over a month is really the sum of daily uniques. The dashboard says so.
@@ -56,32 +56,32 @@ The trade-off: a person who visits on two days counts as two visitors, and "uniq
 
 **ePrivacy Directive Art. 5(3)** (the "cookie law") requires consent for storing information on a visitor's device, or for gaining access to information already stored there. Information that is strictly necessary for a service the user asked for is exempt.
 
-- eventkeeper's tracker stores nothing on the device and reads nothing stored there. It doesn't use cookies, web storage or fingerprinting.
+- tallykeeper's tracker stores nothing on the device and reads nothing stored there. It doesn't use cookies, web storage or fingerprinting.
 - It does send the page path and referrer to the server, and the request carries the IP address and user agent, as every request does.
 - The EDPB's *Guidelines 2/2023 on the technical scope of Art. 5(3)* take a broad view. They say that script-triggered sending of information, such as tracking pixels and URL tracking, can count as "gaining access" too.
 - Some regulators read this differently:
-  - Several national authorities, such as the French CNIL, exempt audience measurement from consent when it is strictly limited. It must serve only the site's own statistics, produce only anonymous aggregate output, not follow people across sites or over time, and not be shared with others. eventkeeper is built to meet those conditions.
+  - Several national authorities, such as the French CNIL, exempt audience measurement from consent when it is strictly limited. It must serve only the site's own statistics, produce only anonymous aggregate output, not follow people across sites or over time, and not be shared with others. tallykeeper is built to meet those conditions.
   - Other authorities have not taken a clear position.
 
-Check how your own country's authority reads it. If a site wants to be strictly cautious, it can load the tracker only after consent. eventkeeper is still useful then.
+Check how your own country's authority reads it. If a site wants to be strictly cautious, it can load the tracker only after consent. tallykeeper is still useful then.
 
 **GDPR.**
 - The visitor hash is pseudonymous data for as long as the day's salt exists, so it should be treated as personal data until the salt is deleted.
 - The IP address is processed for an instant to make the hash and look up the country, and then dropped.
 - The lawful basis is legitimate interest under Art. 6(1)(f): knowing how one's own site is used, done with this level of data minimisation.
-- There is no profiling, nothing is shared with third parties, and nothing leaves the server. eventkeeper is self-hosted, for example in the EU.
-- **Requests from visitors.** eventkeeper can't tell which events belong to a person, and keeps no way to find out once the day's salt is deleted. Requests to see or delete one's data can therefore be answered under Art. 11.
+- There is no profiling, nothing is shared with third parties, and nothing leaves the server. tallykeeper is self-hosted, for example in the EU.
+- **Requests from visitors.** tallykeeper can't tell which events belong to a person, and keeps no way to find out once the day's salt is deleted. Requests to see or delete one's data can therefore be answered under Art. 11.
 
 ## Retention
 
 Events are deleted once they are older than each site's retention period. The default is 730 days, and it can be changed in the dashboard. The job runs every few minutes, together with the salt rotation.
 
-A site and all of its events can be deleted at any time from the dashboard, or with `eventkeeper site remove`.
+A site and all of its events can be deleted at any time from the dashboard, or with `tallykeeper site remove`.
 
 ## The reverse proxy's logs
 
-A reverse proxy in front of eventkeeper, such as Caddy or nginx, may log every request with its IP address. That includes requests to `/_ek/`. Turn logging off for `/_ek/*`, or keep those logs short, so the proxy doesn't undo what eventkeeper avoids. In Caddy this is `log_skip` inside the `/_ek/*` handle.
+A reverse proxy in front of tallykeeper, such as Caddy or nginx, may log every request with its IP address. That includes requests to `/_tk/`. Turn logging off for `/_tk/*`, or keep those logs short, so the proxy doesn't undo what tallykeeper avoids. In Caddy this is `log_skip` inside the `/_tk/*` handle.
 
 ## Text for a site's privacy notice
 
-> We use eventkeeper, a self-hosted, privacy-friendly analytics tool, to see how our site is used. It doesn't use cookies or store anything on your device, and it doesn't collect personal data. We store the page you visited, the site that referred you (only its domain), your country, and your browser, operating system and device type, in coarse groups. Your IP address is never stored. To count unique visitors, a random code is computed from your IP address and browser with a secret that changes every day and is then deleted. This means we can't recognise you on another day or on another site. The data stays on our own server in the EU and is kept for [24 months]. Our legal basis is our legitimate interest in understanding and improving our site (GDPR Art. 6(1)(f)).
+> We use tallykeeper, a self-hosted, privacy-friendly analytics tool, to see how our site is used. It doesn't use cookies or store anything on your device, and it doesn't collect personal data. We store the page you visited, the site that referred you (only its domain), your country, and your browser, operating system and device type, in coarse groups. Your IP address is never stored. To count unique visitors, a random code is computed from your IP address and browser with a secret that changes every day and is then deleted. This means we can't recognise you on another day or on another site. The data stays on our own server in the EU and is kept for [24 months]. Our legal basis is our legitimate interest in understanding and improving our site (GDPR Art. 6(1)(f)).

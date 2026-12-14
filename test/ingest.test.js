@@ -70,12 +70,12 @@ test('browser events must come from a page on the site or the host they were sen
   assert.strictEqual(send('https://example.com', 'stats.test'), true);
   assert.strictEqual(send('https://www.example.com', 'stats.test'), true);
   assert.strictEqual(send('https://blog.example.com', 'stats.test'), true);
-  assert.strictEqual(send('https://shop.test', 'shop.test'), true, 'through the /_ek/ proxy, data-domain can name another site');
+  assert.strictEqual(send('https://shop.test', 'shop.test'), true, 'through the /_tk/ proxy, data-domain can name another site');
   assert.strictEqual(send(undefined, 'stats.test'), true, 'no Origin: not a browser page, let through');
   for (const bad of ['https://evil.test', 'https://notexample.com', 'https://example.com.evil.test', 'null']) {
     assert.throws(() => send(bad, 'example.com'), (e) => e.status === 403, bad);
   }
-  assert.throws(() => send('https://example.com', 'stats.test', 'other.org'), (e) => e.status === 403, 'sent straight to eventkeeper, data-domain must match the page');
+  assert.throws(() => send('https://example.com', 'stats.test', 'other.org'), (e) => e.status === 403, 'sent straight to tallykeeper, data-domain must match the page');
 });
 
 test('props are capped and flattened', () => {

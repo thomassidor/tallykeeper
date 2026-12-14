@@ -1,21 +1,21 @@
-# An example of running eventkeeper with Docker compose behind a reverse proxy
+# An example of running tallykeeper with Docker compose behind a reverse proxy
 # (Caddy) on the same host. The port is published on 127.0.0.1 only, so the
-# proxy is the only thing that can reach it, and eventkeeper may trust the
+# proxy is the only thing that can reach it, and tallykeeper may trust the
 # X-Forwarded-For header it sets.
 services:
-  eventkeeper:
-    image: ghcr.io/thomassidor/eventkeeper:0.1.0
+  tallykeeper:
+    image: ghcr.io/thomassidor/tallykeeper:0.1.0
     restart: unless-stopped
     ports:
       - "127.0.0.1:4380:4322"
     environment:
-      EK_TRUST_PROXY: all
-      EK_TZ: Europe/Copenhagen
-      EK_SITES: example.com,example.org
-      # From `eventkeeper admin hash-password`. Keep it with your other secrets.
-      EK_ADMIN_PASSWORD_HASH: ${EK_ADMIN_PASSWORD_HASH}
+      TK_TRUST_PROXY: all
+      TK_TZ: Europe/Copenhagen
+      TK_SITES: example.com,example.org
+      # From `tallykeeper admin hash-password`. Keep it with your other secrets.
+      TK_ADMIN_PASSWORD_HASH: ${TK_ADMIN_PASSWORD_HASH}
     volumes:
-      - eventkeeper-data:/data
+      - tallykeeper-data:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -24,4 +24,4 @@ services:
       - no-new-privileges:true
 
 volumes:
-  eventkeeper-data:
+  tallykeeper-data:

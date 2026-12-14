@@ -1,12 +1,12 @@
 'use strict';
-// eventkeeper-client: send events from an app or server to eventkeeper's
+// tallykeeper-client: send events from an app or server to tallykeeper's
 // /api/v1/event. One file, no dependencies; Node 16+ and browsers. It never
 // throws into your app: a failed send is dropped (and passed to onError).
 //
-//   const { createClient } = require('eventkeeper-client');
-//   const ek = createClient({ endpoint: 'https://stats.example.com', siteKey: 'ek_…',
+//   const { createClient } = require('tallykeeper-client');
+//   const tk = createClient({ endpoint: 'https://stats.example.com', siteKey: 'tk_…',
 //                             props: { app_version: '1.6.0' } });
-//   ek.track('Device added', { driver: 'calendar' });
+//   tk.track('Device added', { driver: 'calendar' });
 //
 // Don't put personal data in event names or props. Props are a flat object of
 // at most 10 strings, numbers or booleans (strings up to 100 characters).
@@ -25,7 +25,7 @@ function createClient(options = {}) {
     const body = JSON.stringify({ n: String(name).slice(0, 64), path: opts.path, p: { ...base, ...(props || {}) } });
     const p = post(`${endpoint}/api/v1/event`, body, siteKey, timeout)
       .then((status) => {
-        if (status !== 202) throw new Error(`eventkeeper answered ${status}`);
+        if (status !== 202) throw new Error(`tallykeeper answered ${status}`);
         return true;
       })
       .catch((err) => { try { onError(err); } catch { /* ignore */ } return false; })

@@ -1,11 +1,11 @@
-# eventkeeper
+# tallykeeper
 
 Privacy- and GDPR-first web analytics you host yourself: page views, visits, bounce rate, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
 
 - **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
 - **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 1.7 KB gzipped.
-- **First-party.** It's meant to be served from each site's own origin (`/_ek/`), so it needs no third-party domain and fits a strict CSP.
+- **First-party.** It's meant to be served from each site's own origin (`/_tk/`), so it needs no third-party domain and fits a strict CSP.
 - **Free software** under the [AGPL-3.0](LICENSE).
 
 ## Run it
@@ -14,40 +14,40 @@ You need Node 22.13 or newer (Node 24 recommended).
 
 ```sh
 npm ci
-bin/eventkeeper admin set-password          # create the dashboard login (12+ characters)
-bin/eventkeeper site add example.com
-bin/eventkeeper geoip fetch                 # optional: country lookup (DB-IP Lite, CC BY 4.0)
-bin/eventkeeper serve --port 4322           # dashboard at http://127.0.0.1:4322
+bin/tallykeeper admin set-password          # create the dashboard login (12+ characters)
+bin/tallykeeper site add example.com
+bin/tallykeeper geoip fetch                 # optional: country lookup (DB-IP Lite, CC BY 4.0)
+bin/tallykeeper serve --port 4322           # dashboard at http://127.0.0.1:4322
 ```
 
-`bin/eventkeeper` with no arguments lists every command and option. `bin/eventkeeper backup <file>` writes a consistent copy of the database while it runs. Data lives in `./data` (`--data` or `EK_DATA`).
+`bin/tallykeeper` with no arguments lists every command and option. `bin/tallykeeper backup <file>` writes a consistent copy of the database while it runs. Data lives in `./data` (`--data` or `TK_DATA`).
 
-When eventkeeper runs behind a reverse proxy, it uses the proxy's `X-Forwarded-For` header, but only from addresses listed in `--trust-proxy` (default `127.0.0.1,::1`). Behind plain HTTP, such as on a home network, add `--insecure-cookies` so the login cookie works.
+When tallykeeper runs behind a reverse proxy, it uses the proxy's `X-Forwarded-For` header, but only from addresses listed in `--trust-proxy` (default `127.0.0.1,::1`). Behind plain HTTP, such as on a home network, add `--insecure-cookies` so the login cookie works.
 
 ### With Docker
 
-See [`Dockerfile`](Dockerfile) and [`compose.example.yaml`](compose.example.yaml). Images are built from version tags by [`.github/workflows/image.yml`](.github/workflows/image.yml) and published as `ghcr.io/thomassidor/eventkeeper:<version>`.
+See [`Dockerfile`](Dockerfile) and [`compose.example.yaml`](compose.example.yaml). Images are built from version tags by [`.github/workflows/image.yml`](.github/workflows/image.yml) and published as `ghcr.io/thomassidor/tallykeeper:<version>`.
 
 A deployment that can't run commands in the container sets things up from the environment:
 
 | Variable | What it does |
 |---|---|
-| `EK_SITES` | Comma-separated domains. Any that are missing are added at start. None are ever removed; sites are deleted from the dashboard. |
-| `EK_ADMIN_PASSWORD_HASH` | Sets the dashboard login. Make one with `eventkeeper admin hash-password`; it's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
-| `EK_ADMIN_USERNAME` | The login's name. Default `admin`. |
-| `EK_TRUST_PROXY` | `all` when only the reverse proxy can reach the port (published on 127.0.0.1); otherwise a list of proxy addresses. |
-| `EK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
-| `EK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
-| `EK_BACKUPS` | Writes a consistent copy of the database to `/data/backups` each day and keeps the newest N (for example `7`). Copies hold no salt and no logins. Back up those files rather than the live database. |
+| `TK_SITES` | Comma-separated domains. Any that are missing are added at start. None are ever removed; sites are deleted from the dashboard. |
+| `TK_ADMIN_PASSWORD_HASH` | Sets the dashboard login. Make one with `tallykeeper admin hash-password`; it's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
+| `TK_ADMIN_USERNAME` | The login's name. Default `admin`. |
+| `TK_TRUST_PROXY` | `all` when only the reverse proxy can reach the port (published on 127.0.0.1); otherwise a list of proxy addresses. |
+| `TK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
+| `TK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
+| `TK_BACKUPS` | Writes a consistent copy of the database to `/data/backups` each day and keeps the newest N (for example `7`). Copies hold no salt and no logins. Back up those files rather than the live database. |
 
-`EK_DATA`, `EK_HOST`, `EK_PORT`, `EK_GEOIP` and `EK_GEOIP_UPDATE` are already set in the image.
+`TK_DATA`, `TK_HOST`, `TK_PORT`, `TK_GEOIP` and `TK_GEOIP_UPDATE` are already set in the image.
 
 ## Track a site
 
-Proxy `/_ek/*` on the site to eventkeeper. With Caddy:
+Proxy `/_tk/*` on the site to tallykeeper. With Caddy:
 
 ```caddy
-handle /_ek/* {
+handle /_tk/* {
 	log_skip
 	reverse_proxy 127.0.0.1:4380
 }
@@ -56,13 +56,13 @@ handle /_ek/* {
 Then add the snippet to every page:
 
 ```html
-<script defer src="/_ek/script.js" data-outbound data-downloads></script>
+<script defer src="/_tk/script.js" data-outbound data-downloads></script>
 ```
 
 - `data-outbound` tracks clicks on links to other sites, and `data-downloads` tracks clicks on file links. Both store the link without its query string. Leave either attribute out to turn that tracking off.
-- `data-404` goes on the snippet in the site's not-found page. That page then sends a `404` event with the path (`props.path`) instead of a page view, so broken links show up under custom events and not among the pages. A single-page app can call `eventkeeper('404', { path: location.pathname })` itself.
+- `data-404` goes on the snippet in the site's not-found page. That page then sends a `404` event with the path (`props.path`) instead of a page view, so broken links show up under custom events and not among the pages. A single-page app can call `tallykeeper('404', { path: location.pathname })` itself.
 - `data-domain="example.com"` sets the site's domain. By default it is the page's host name without `www.`.
-- `data-api="https://…/_ek/e"` sends events somewhere other than next to the script. The page must then be on the site's domain or a subdomain of it: eventkeeper refuses browser events whose `Origin` is another site, unless they arrive through that site's own `/_ek/` proxy.
+- `data-api="https://…/_tk/e"` sends events somewhere other than next to the script. The page must then be on the site's domain or a subdomain of it: tallykeeper refuses browser events whose `Origin` is another site, unless they arrive through that site's own `/_tk/` proxy.
 - On `localhost` nothing is sent, unless `data-debug` is set; that also logs each event to the console.
 
 ### Custom events
@@ -70,13 +70,13 @@ Then add the snippet to every page:
 Without writing JavaScript, which works under `script-src 'self'`:
 
 ```html
-<button data-ek-event="Signup" data-ek-prop-plan="pro">Sign up</button>
+<button data-tk-event="Signup" data-tk-prop-plan="pro">Sign up</button>
 ```
 
 From JavaScript:
 
 ```js
-eventkeeper('Signup', { plan: 'pro' });
+tallykeeper('Signup', { plan: 'pro' });
 ```
 
 Properties are a flat object of at most 10 strings, numbers or booleans, each value up to 100 characters. Don't put personal data in them.
@@ -95,13 +95,13 @@ Goals are set per site in the dashboard. A goal is either a custom event name or
 
 ## The API
 
-**`POST /_ek/e`**: what the tracker uses. The body is JSON sent as `text/plain`, so the browser makes no CORS preflight:
+**`POST /_tk/e`**: what the tracker uses. The body is JSON sent as `text/plain`, so the browser makes no CORS preflight:
 
 ```json
 { "n": "pageview", "u": "https://example.com/path?utm_source=x", "r": "https://referrer.example/", "d": "example.com", "p": {} }
 ```
 
-**`POST /api/v1/event`**: for apps and servers. It needs the header `X-Site-Key: ek_…`, which the site's settings page shows. The body is the same, with `path` in place of `u` if you like. These events skip the bot filter and the browser/OS buckets.
+**`POST /api/v1/event`**: for apps and servers. It needs the header `X-Site-Key: tk_…`, which the site's settings page shows. The body is the same, with `path` in place of `u` if you like. These events skip the bot filter and the browser/OS buckets.
 
 For apps, [`sdk/`](sdk/README.md) has a small client for this endpoint with no dependencies, for Node and browsers.
 
@@ -113,11 +113,11 @@ Both event endpoints answer `202`, rate-limit by IP in memory, and drop bots sil
 
 ```sh
 npm test                    # node --test
-.buildbox/serve.sh          # on the buildbox: http://<NAS>:4322, with a demo page at /_ek/demo
+.buildbox/serve.sh          # on the buildbox: http://<NAS>:4322, with a demo page at /_tk/demo
 ```
 
 The code is laid out like this:
-- `bin/eventkeeper`: the CLI.
+- `bin/tallykeeper`: the CLI.
 - `lib/`:
   - `ingest.js`: an event in; a row out, and its visit's row updated.
   - `visitor.js`: the daily hash.
@@ -126,4 +126,4 @@ The code is laid out like this:
   - `dashboard/`: the pages.
 - `public/script.js`: the tracker.
 - `brand/`: the mark, the wordmark and the visual identity ([BRAND.md](brand/BRAND.md)).
-- `website/`: eventkeeper.thomassidor.com, one static page with no build step.
+- `website/`: tallykeeper.thomassidor.com, one static page with no build step.

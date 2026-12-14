@@ -1,4 +1,4 @@
-/* eventkeeper dashboard. Chrome wears the brand (brand/BRAND.md: ink, lime, paper);
+/* tallykeeper dashboard. Chrome wears the brand (brand/BRAND.md: ink, lime, paper);
    chart series keep the dataviz reference palette (light/dark selected, not flipped),
    validated against the white light surface and the navy dark surface. */
 :root {
@@ -71,7 +71,7 @@ h3 { font-size: 15px; margin: 0 0 8px; }
 .live { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .live b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .live .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--brand-lime); box-shadow: 0 0 0 1px var(--brand-ink); }
-.live.zero .pulse { background: transparent; }
+.live.zero .pulse { background: transparent; box-shadow: 0 0 0 1px var(--ink-2); }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
 .card.narrow { max-width: 420px; margin: 48px auto; }

@@ -12,7 +12,7 @@ function run(href, attrs = {}, referrer = '') {
   const sent = [];
   const url = new URL(href);
   const script = {
-    src: `${url.origin}/_ek/script.js`,
+    src: `${url.origin}/_tk/script.js`,
     getAttribute: (n) => (n in attrs ? attrs[n] : null),
     hasAttribute: (n) => n in attrs,
   };
@@ -32,7 +32,7 @@ function run(href, attrs = {}, referrer = '') {
 test('a page view keeps UTM tags but no other query string, and sends the referrer once', () => {
   const sent = run('https://example.com/a?token=secret&utm_source=news#x', {}, 'https://ref.test/page');
   assert.strictEqual(sent.length, 1);
-  assert.strictEqual(sent[0].to, 'https://example.com/_ek/e');
+  assert.strictEqual(sent[0].to, 'https://example.com/_tk/e');
   assert.deepStrictEqual(sent[0].body, { n: 'pageview', u: 'https://example.com/a?utm_source=news', d: 'example.com', r: 'https://ref.test/page' });
 });
 

@@ -12,8 +12,8 @@ const { backup, daily } = require('../lib/backup');
 const { FIREFOX } = require('./helpers');
 
 function setup() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ek-backup-'));
-  const db = open(path.join(dir, 'eventkeeper.db'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-backup-'));
+  const db = open(path.join(dir, 'tallykeeper.db'));
   addSite(db, 'example.com', 0);
   ingest(JSON.stringify({ n: 'pageview', u: 'https://example.com/' }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now: Date.now() });
   db.prepare("INSERT INTO users (username, password_hash) VALUES ('admin', 'x')").run();
@@ -42,5 +42,5 @@ test('daily copies: one per day, the newest few kept', () => {
   const t0 = Date.UTC(2026, 11, 1, 12);
   for (let i = 0; i < 5; i++) daily(db, b, 3, t0 + i * day);
   assert.strictEqual(daily(db, b, 3, t0 + 4 * day), null, 'already made today');
-  assert.deepStrictEqual(fs.readdirSync(b).sort(), ['eventkeeper-2026-12-03.db', 'eventkeeper-2026-12-04.db', 'eventkeeper-2026-12-05.db']);
+  assert.deepStrictEqual(fs.readdirSync(b).sort(), ['tallykeeper-2026-12-03.db', 'tallykeeper-2026-12-04.db', 'tallykeeper-2026-12-05.db']);
 });
