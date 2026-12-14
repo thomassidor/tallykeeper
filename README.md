@@ -20,7 +20,7 @@ bin/eventkeeper geoip fetch                 # optional: country lookup (DB-IP Li
 bin/eventkeeper serve --port 4322           # dashboard at http://127.0.0.1:4322
 ```
 
-`bin/eventkeeper` with no arguments lists every command and option. Data lives in `./data` (`--data` or `EK_DATA`).
+`bin/eventkeeper` with no arguments lists every command and option. `bin/eventkeeper backup <file>` writes a consistent copy of the database while it runs. Data lives in `./data` (`--data` or `EK_DATA`).
 
 When eventkeeper runs behind a reverse proxy, it uses the proxy's `X-Forwarded-For` header, but only from addresses listed in `--trust-proxy` (default `127.0.0.1,::1`). Behind plain HTTP, such as on a home network, add `--insecure-cookies` so the login cookie works.
 
@@ -38,6 +38,7 @@ A deployment that can't run commands in the container sets things up from the en
 | `EK_TRUST_PROXY` | `all` when only the reverse proxy can reach the port (published on 127.0.0.1); otherwise a list of proxy addresses. |
 | `EK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `EK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
+| `EK_BACKUPS` | Writes a consistent copy of the database to `/data/backups` each day and keeps the newest N (for example `7`). Copies hold no salt and no logins. Back up those files rather than the live database. |
 
 `EK_DATA`, `EK_HOST`, `EK_PORT`, `EK_GEOIP` and `EK_GEOIP_UPDATE` are already set in the image.
 

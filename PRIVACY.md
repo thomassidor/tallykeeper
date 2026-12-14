@@ -32,6 +32,8 @@ Each event is one row with these fields (see `lib/schema.sql`):
 
 The eventkeeper server writes no access log.
 
+Backups, when turned on (`EK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
+
 ## Counting unique visitors without cookies
 
 When an event arrives, the server computes:

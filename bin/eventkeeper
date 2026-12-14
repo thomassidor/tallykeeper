@@ -13,7 +13,7 @@ function parseArgs(argv) {
     const eq = a.indexOf('=');
     if (eq > 0) opts[a.slice(2, eq)] = a.slice(eq + 1);
     else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')
-      && ['host', 'port', 'data', 'trust-proxy', 'tz', 'geoip', 'username'].includes(a.slice(2))) opts[a.slice(2)] = argv[++i];
+      && ['host', 'port', 'data', 'trust-proxy', 'tz', 'geoip', 'username', 'backups'].includes(a.slice(2))) opts[a.slice(2)] = argv[++i];
     else opts[a.slice(2)] = true;
   }
   return { args, opts };
@@ -65,17 +65,21 @@ function readPassword(prompt) {
 const USAGE = `usage: eventkeeper <command>
 
   serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all]
-        [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--insecure-cookies] [--demo]
+        [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
+        [--insecure-cookies] [--demo]
   admin set-password [--username admin]   (reads the password from stdin when piped)
   admin hash-password                      print a hash for EK_ADMIN_PASSWORD_HASH
   site add <domain> | site list | site remove <domain>
   geoip fetch                              download the DB-IP Lite country database
+  backup <file>                            write a consistent copy of the database
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
 
 Every option can also be set in the environment: EK_HOST, EK_PORT, EK_DATA,
-EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_GEOIP_UPDATE=1, EK_INSECURE_COOKIES=1.
+EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_GEOIP_UPDATE=1, EK_BACKUPS, EK_INSECURE_COOKIES=1.
 --geoip-update downloads a new country database into the data directory when
-the one in use is more than a month old (checked daily).
+the one in use is more than a month old (checked daily). --backups N writes a
+copy to <data>/backups each day and keeps the newest N. Copies hold no salt
+and no logins.
 For deployments: EK_SITES=a.com,b.org adds missing sites at start (never
 removes any); EK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
 EK_ADMIN_USERNAME (default admin).`;
@@ -113,6 +117,8 @@ async function main() {
     const geo = await openGeo(geoFiles);
     if (geoUpdate) require('../lib/geo').autoUpdate(geo, freshGeo, { files: geoFiles });
     schedule(db);
+    const keepBackups = Number(opts.backups || env.EK_BACKUPS || 0);
+    if (keepBackups > 0) require('../lib/backup').schedule(db, path.join(dataDir, 'backups'), keepBackups);
     const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
     server.listen(port, host, () => {
       console.log(`eventkeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
@@ -162,6 +168,13 @@ async function main() {
   if (cmd === 'geoip' && sub === 'fetch') {
     const r = await require('../lib/geo').fetchGeo(geoFile);
     console.log(`Saved DB-IP Lite ${r.month} to ${geoFile} (${(r.bytes / 1e6).toFixed(1)} MB).`);
+    return;
+  }
+
+  if (cmd === 'backup') {
+    if (!sub) throw new Error('usage: eventkeeper backup <file>');
+    const r = require('../lib/backup').backup(openDb(), path.resolve(sub));
+    console.log(`Wrote ${r.file} (${(r.bytes / 1e6).toFixed(1)} MB).`);
     return;
   }
 
