@@ -37,8 +37,9 @@ A deployment that can't run commands in the container sets things up from the en
 | `EK_ADMIN_USERNAME` | The login's name. Default `admin`. |
 | `EK_TRUST_PROXY` | `all` when only the reverse proxy can reach the port (published on 127.0.0.1); otherwise a list of proxy addresses. |
 | `EK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
+| `EK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
 
-`EK_DATA`, `EK_HOST`, `EK_PORT` and `EK_GEOIP` are already set in the image.
+`EK_DATA`, `EK_HOST`, `EK_PORT`, `EK_GEOIP` and `EK_GEOIP_UPDATE` are already set in the image.
 
 ## Track a site
 

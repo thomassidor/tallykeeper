@@ -1,12 +1,14 @@
 # eventkeeper container. Data (the SQLite database) lives in the /data volume.
-# Rebuild monthly to pick up a fresh DB-IP Lite country database.
+# The image ships a DB-IP Lite country database; EK_GEOIP_UPDATE=1 makes the
+# server download a fresh one into /data each month.
 FROM node:24-slim
 
 ENV NODE_ENV=production \
     EK_DATA=/data \
     EK_HOST=0.0.0.0 \
     EK_PORT=4322 \
-    EK_GEOIP=/app/geo/dbip-country-lite.mmdb
+    EK_GEOIP=/app/geo/dbip-country-lite.mmdb \
+    EK_GEOIP_UPDATE=1
 
 WORKDIR /app
 COPY package.json package-lock.json ./

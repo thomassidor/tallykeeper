@@ -16,7 +16,7 @@ Each event is one row with these fields (see `lib/schema.sql`):
 | Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
 | UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit |
 | Browser, OS, device type | `Firefox`, `Android`, `Mobile` | Coarse groups taken from the user agent. The user agent itself is thrown away. |
-| Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. |
+| Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. The server may download a new copy of the file each month; that request carries nothing about visitors. |
 | Visitor | 16 random-looking bytes | The daily visitor hash: see below |
 | Visit start | 2026-12-13 10:01 | When the visit this event belongs to began. A visit ends after 30 minutes without events. |
 | Properties | `{"plan": "pro"}` | Whatever the site attaches to a custom event. There are at most 10, and they are short. |

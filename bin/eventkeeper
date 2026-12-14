@@ -65,7 +65,7 @@ function readPassword(prompt) {
 const USAGE = `usage: eventkeeper <command>
 
   serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all]
-        [--tz Europe/Copenhagen] [--geoip FILE] [--insecure-cookies] [--demo]
+        [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--insecure-cookies] [--demo]
   admin set-password [--username admin]   (reads the password from stdin when piped)
   admin hash-password                      print a hash for EK_ADMIN_PASSWORD_HASH
   site add <domain> | site list | site remove <domain>
@@ -73,7 +73,9 @@ const USAGE = `usage: eventkeeper <command>
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
 
 Every option can also be set in the environment: EK_HOST, EK_PORT, EK_DATA,
-EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_INSECURE_COOKIES=1.
+EK_TRUST_PROXY, EK_TZ, EK_GEOIP, EK_GEOIP_UPDATE=1, EK_INSECURE_COOKIES=1.
+--geoip-update downloads a new country database into the data directory when
+the one in use is more than a month old (checked daily).
 For deployments: EK_SITES=a.com,b.org adds missing sites at start (never
 removes any); EK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
 EK_ADMIN_USERNAME (default admin).`;
@@ -103,11 +105,17 @@ async function main() {
       const user = env.EK_ADMIN_USERNAME || 'admin';
       if (require('../lib/auth').setPasswordHash(db, user, env.EK_ADMIN_PASSWORD_HASH)) console.log(`Set the password of ${user} from EK_ADMIN_PASSWORD_HASH.`);
     }
-    const geo = await openGeo(geoFile);
+    // --geoip-update keeps a fresh copy in the data directory, next to (and
+    // preferred over, once newer) the file the image was built with.
+    const geoUpdate = opts['geoip-update'] || env.EK_GEOIP_UPDATE === '1';
+    const freshGeo = path.join(dataDir, 'dbip-country-lite.mmdb');
+    const geoFiles = [...new Set([geoFile, freshGeo])];
+    const geo = await openGeo(geoFiles);
+    if (geoUpdate) require('../lib/geo').autoUpdate(geo, freshGeo, { files: geoFiles });
     schedule(db);
     const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
     server.listen(port, host, () => {
-      console.log(`eventkeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? 'on' : 'off'})`);
+      console.log(`eventkeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
     });
     const stop = () => server.close(() => { db.close(); process.exit(0); });
     process.on('SIGTERM', stop);
