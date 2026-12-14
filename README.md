@@ -4,7 +4,7 @@ Privacy- and GDPR-first web analytics you host yourself: page views, visits, bou
 
 - **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
-- **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 1.5 KB gzipped.
+- **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 1.7 KB gzipped.
 - **First-party.** It's meant to be served from each site's own origin (`/_ek/`), so it needs no third-party domain and fits a strict CSP.
 - **Free software** under the [AGPL-3.0](LICENSE).
 
@@ -60,6 +60,7 @@ Then add the snippet to every page:
 ```
 
 - `data-outbound` tracks clicks on links to other sites, and `data-downloads` tracks clicks on file links. Both store the link without its query string. Leave either attribute out to turn that tracking off.
+- `data-404` goes on the snippet in the site's not-found page. That page then sends a `404` event with the path (`props.path`) instead of a page view, so broken links show up under custom events and not among the pages. A single-page app can call `eventkeeper('404', { path: location.pathname })` itself.
 - `data-domain="example.com"` sets the site's domain. By default it is the page's host name without `www.`.
 - `data-api="https://…/_ek/e"` sends events somewhere other than next to the script. The page must then be on the site's domain or a subdomain of it: eventkeeper refuses browser events whose `Origin` is another site, unless they arrive through that site's own `/_ek/` proxy.
 - On `localhost` nothing is sent, unless `data-debug` is set; that also logs each event to the console.

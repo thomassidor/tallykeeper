@@ -22,7 +22,7 @@
   function send(name, props) {
     if (!debug && (local || nav.webdriver)) return;
     var body = { n: String(name), u: pageUrl(), d: domain };
-    if (name === 'pageview' && firstView) { body.r = d.referrer || null; firstView = false; }
+    if (firstView && (name === 'pageview' || name === '404')) { body.r = d.referrer || null; firstView = false; }
     if (props && typeof props === 'object') body.p = props;
     var json = JSON.stringify(body);
     if (debug) console.log('[eventkeeper]', body);
@@ -73,5 +73,8 @@
   d.addEventListener('click', onClick, true);
   d.addEventListener('auxclick', onClick, true);
 
-  pageview();
+  // A not-found page (data-404 on its snippet) sends a '404' event with the
+  // path instead of a page view, so broken links don't count as pages.
+  if (s.hasAttribute('data-404')) { lastPath = l.pathname; send('404', { path: l.pathname }); }
+  else pageview();
 })();
