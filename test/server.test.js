@@ -157,3 +157,18 @@ test('path rules are added and removed in a site\'s settings', async () => {
     assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM path_rules').get().n, 0);
   } finally { await t.close(); }
 });
+
+test('funnels are set in settings and shown on the dashboard', async () => {
+  const t = await start();
+  try {
+    const d = await dashboard(t);
+    assert.strictEqual((await d.post('/sites/example.com/funnels', { name: 'Signup', steps: '/pricing\r\nSignup' })).status, 303);
+    assert.strictEqual((await d.post('/sites/example.com/funnels', { name: 'Bad', steps: '/pricing' })).status, 400);
+    const page = await (await d.get('/sites/example.com?period=7d')).text();
+    assert.match(page, /Funnel: Signup/);
+    assert.match(page, /Event <code>Signup<\/code>/);
+    const id = t.db.prepare('SELECT id FROM funnels').get().id;
+    assert.strictEqual((await d.post(`/sites/example.com/funnels/${id}/delete`, {})).status, 303);
+    assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM funnels').get().n, 0);
+  } finally { await t.close(); }
+});

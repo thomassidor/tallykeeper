@@ -85,12 +85,14 @@ h3 { font-size: 15px; margin: 0 0 8px; }
 .error { color: var(--down); font-weight: 600; }
 .notice { color: var(--up); font-weight: 600; }
 
-form.stack { display: grid; gap: 12px; }
+form.stack { display: grid; gap: 12px; justify-items: start; }
+form.stack label { justify-self: stretch; }
+textarea { resize: vertical; }
 form.row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 form.inline { display: inline; }
 label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; }
 label.grow { flex: 1 1 240px; }
-input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; }
 button { font: inherit; font-weight: 600; color: var(--on-btn); background: var(--btn); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
 button.danger { background: var(--down); color: #fff; }
 button:hover { filter: brightness(1.12); }

@@ -125,6 +125,10 @@ In a site's settings, a path rule either stops tracking matching paths (*Don't t
 
 Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). Paths are stored without a trailing slash, so `/blog/` and `/blog` are one page. The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
 
+### Funnels
+
+A funnel is 2 to 8 steps, set in a site's settings one per line: a page path (`/pricing`, `/blog/*`) or a custom event name (`Signup`). The dashboard shows how many visitors took the steps in that order within one visit, with anything in between, and how many dropped off at each step. A visitor counts once, at the furthest step any of their visits reached. Filters apply to funnels, except a page filter.
+
 ## The API
 
 **`POST /_tk/e`**: what the tracker uses. The body is JSON sent as `text/plain`, so the browser makes no CORS preflight:

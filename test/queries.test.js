@@ -199,3 +199,25 @@ test('engagement is added to the page view and its visit, and averaged per visit
 function hit2(db, ip, ua, body, ts) {
   return ingest(JSON.stringify(body), { db, geo: null, ip, ua, now: ts });
 }
+
+test('funnels count visitors who took the steps in order within one visit', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  // Visitor 4: pricing, then home: the wrong order.
+  hit(db, '10.0.0.4', FIREFOX, 'pageview', 'https://example.com/pricing');
+  hit(db, '10.0.0.4', FIREFOX, 'pageview', 'https://example.com/', { ts: NOW + 10e3 });
+  const r = today(sites[0]);
+  const steps = (lines) => ({ name: 'f', steps: require('../lib/sites').parseSteps(lines) });
+  const f = q.funnel(db, r, steps('/\n/pricing\nSignup'));
+  assert.deepStrictEqual(f.map((x) => x.visitors), [3, 1, 1]);
+  assert.deepStrictEqual(f.map((x) => Math.round(x.rate * 100)), [100, 33, 33]);
+  assert.strictEqual(Math.round(f[1].dropoff * 100), 67);
+  // Wildcards, and a visit doesn't carry over into the next one: visitor 2's
+  // /blog/b is in a later visit than their /.
+  assert.deepStrictEqual(q.funnel(db, r, steps('/\n/blog/*')).map((x) => x.visitors), [3, 1]);
+  assert.deepStrictEqual(q.funnel(db, r, steps('/blog/a\n/blog/b')).map((x) => x.visitors), [1, 0]);
+  // Filters apply, except a page filter.
+  assert.deepStrictEqual(q.funnel(db, today(sites[0], { device: 'Mobile' }), steps('/\n/blog/*')).map((x) => x.visitors), [1, 1]);
+  assert.deepStrictEqual(q.funnel(db, today(sites[0], { path: '/blog/a' }), steps('/\n/pricing')).map((x) => x.visitors), [3, 1]);
+  assert.throws(() => steps('/only-one'), /at least 2 steps/);
+});
