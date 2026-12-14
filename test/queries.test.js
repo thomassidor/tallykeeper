@@ -164,3 +164,13 @@ test('retention deletes old events and old salts', () => {
   assert.strictEqual(r.events, 7);
   assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salts').get().n, 1);
 });
+
+test('live visitors: an event in the last 5 minutes', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  // At NOW + 61 min, visitor 2's last event (NOW + 60 min) is a minute old;
+  // visitor 1's (NOW + 90 s) is long gone.
+  assert.strictEqual(q.live(db, sites[0].id, NOW + 3660e3), 1);
+  assert.strictEqual(q.live(db, sites[0].id, NOW + 3600e3 + q.LIVE_WINDOW + 1), 0);
+  assert.strictEqual(q.live(db, sites[0].id, NOW + 60e3), 2);
+});

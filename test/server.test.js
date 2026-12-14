@@ -111,3 +111,16 @@ test('CSV export: the dashboard view as counts, logged in only, formulas defused
     assert.ok(!/(^|,)=/m.test(csv), 'no cell starts with =');
   } finally { await t.close(); }
 });
+
+test('the live count is on the dashboard and at /live, for logged-in users', async () => {
+  const t = await start();
+  try {
+    await fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }) });
+    assert.strictEqual((await fetch(`${t.base}/sites/example.com/live`, { redirect: 'manual' })).status, 303);
+    const cookie = await loginCookie(t.base);
+    const live = await fetch(`${t.base}/sites/example.com/live`, { headers: { Cookie: cookie } });
+    assert.deepStrictEqual(await live.json(), { visitors: 1 });
+    const page = await (await fetch(`${t.base}/sites/example.com`, { headers: { Cookie: cookie } })).text();
+    assert.match(page, /<b>1<\/b> visitor now/);
+  } finally { await t.close(); }
+});

@@ -5,6 +5,24 @@ document.addEventListener('DOMContentLoaded', function () {
     el.style.width = Math.max(0, Math.min(100, Number(el.dataset.w))) + '%';
   });
 
+  // The live visitor count refreshes every 30 seconds while the page is shown.
+  var live = document.querySelector('[data-live]');
+  function setLive(n) {
+    live.querySelector('b').textContent = n.toLocaleString('en-US');
+    live.lastChild.textContent = n === 1 ? ' visitor now' : ' visitors now';
+    live.classList.toggle('zero', n === 0);
+  }
+  if (live) {
+    setLive(Number(live.querySelector('b').textContent));
+    setInterval(function () {
+      if (document.hidden) return;
+      fetch(live.dataset.live, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j) setLive(j.visitors); })
+        .catch(function () {});
+    }, 30000);
+  }
+
   document.querySelectorAll('[data-chart]').forEach(function (fig) {
     var data = JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
     var svg = fig.querySelector('svg');

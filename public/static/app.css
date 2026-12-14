@@ -67,7 +67,11 @@ h1 { font-size: 26px; margin: 0 0 12px; letter-spacing: -0.03em; }
 h2 { font-size: 18px; margin: 0 0 12px; letter-spacing: -0.02em; }
 h3 { font-size: 15px; margin: 0 0 8px; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.head .actions { display: flex; gap: 16px; }
+.head .actions { display: flex; gap: 16px; margin-left: auto; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.live b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.live .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--brand-lime); box-shadow: 0 0 0 1px var(--brand-ink); }
+.live.zero .pulse { background: transparent; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
 .card.narrow { max-width: 420px; margin: 48px auto; }
