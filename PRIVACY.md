@@ -48,7 +48,7 @@ The **daily salt** is 32 random bytes. A new one is made every day (UTC), and th
 
 The trade-off: a person who visits on two days counts as two visitors, and "unique visitors" over a month is really the sum of daily uniques. The dashboard says so.
 
-**Visits** (for bounce rate, visit duration, and entry and exit pages) use the same hash. An event joins the visit of an earlier event with the same hash if that event came less than 30 minutes before. Visits add no new information: the daily hash already links the same day's events, and a visit never spans two days.
+**Visits** (for bounce rate, visit duration, and entry and exit pages) use the same hash. An event joins the visit of an earlier event with the same hash if that event came less than 30 minutes before. Visits add no new information: the daily hash already links the same day's events, and a visit never spans two days. To keep the dashboard fast, each visit also has one summary row (its start and end, its counts, its first and last page, and the same buckets as its events). It is made from the events, holds nothing they don't, and is deleted with them.
 
 ## Why no consent banner should be needed
 

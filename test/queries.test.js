@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const { ingest } = require('../lib/ingest');
 const q = require('../lib/queries');
 const { addGoal, listGoals } = require('../lib/sites');
@@ -52,6 +54,29 @@ test('a visit keeps its landing referrer, and filters select whole visits', () =
   assert.deepStrictEqual([direct.visitors, direct.visits], [1, 2]);
   const mobile = q.breakdown(db, today(sites[0], { device: 'Mobile' }), 'path');
   assert.deepStrictEqual(mobile.map((r) => r.value).sort(), ['/', '/blog/a', '/blog/b']);
+});
+
+test('ingest keeps the visits table the same as rebuilding it from events', () => {
+  const { db } = freshDb();
+  seed(db);
+  const cols = 'site_id, hex(visitor) AS v, start, last, pageviews, events, entry_path, exit_path, referrer, browser, os, device, country';
+  const read = () => db.prepare(`SELECT ${cols} FROM visits ORDER BY start, v`).all().map((r) => ({ ...r }));
+  const live = read();
+  assert.strictEqual(live.length, 4);
+  db.exec('DELETE FROM visits');
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'lib', 'migrations', '003-visits-table.sql'), 'utf8');
+  db.exec(sql.slice(sql.indexOf('INSERT INTO visits')));
+  assert.deepStrictEqual(read(), live);
+});
+
+test('a page filter gives the same totals as the visits table', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  // The one visit from HN views '/', so adding a '/' filter (which reads the
+  // events table) must give the same visit numbers as the visits table.
+  const v = q.summary(db, today(sites[0], { referrer: 'news.ycombinator.com' }));
+  const e = q.summary(db, today(sites[0], { referrer: 'news.ycombinator.com', path: '/' }));
+  assert.deepStrictEqual([v.visitors, v.visits, v.bounceRate, v.visitDuration], [e.visitors, e.visits, e.bounceRate, e.visitDuration]);
 });
 
 test('entry and exit pages', () => {
