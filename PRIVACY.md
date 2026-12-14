@@ -12,14 +12,24 @@ Each event is one row with these fields (see `lib/schema.sql`):
 |---|---|---|
 | Time | 2026-12-13 10:04 | When the server received the event |
 | Event name | `pageview`, `Signup` | Sent by the page |
-| Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server. |
+| Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server. Personal data in the path is replaced (see below), and a site can stop tracking some paths or count them as one page. |
 | Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
-| UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit |
+| UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit. Personal data in them is replaced (see below). |
 | Browser, OS, device type | `Firefox`, `Android`, `Mobile` | Coarse groups taken from the user agent. The user agent itself is thrown away. |
 | Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. The server may download a new copy of the file each month; that request carries nothing about visitors. |
 | Visitor | 16 random-looking bytes | The daily visitor hash: see below |
 | Visit start | 2026-12-13 10:01 | When the visit this event belongs to began. A visit ends after 30 minutes without events. |
-| Properties | `{"plan": "pro"}` | Whatever the site attaches to a custom event. There are at most 10, and they are short. |
+| Properties | `{"plan": "pro"}` | Whatever the site attaches to a custom event. There are at most 10, and they are short. Personal data in them is replaced (see below). |
+
+## Personal data sent by mistake
+
+A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it (`lib/redact.js`):
+
+- an email address, anywhere in a path segment, UTM tag or property value, becomes `:email`;
+- a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number) becomes `:number`;
+- a property whose name says it holds personal data (`email`, `phone`, `first_name`, `address`, `ip`, `password`, `cpr` and the like) becomes `:redacted`, whatever its value.
+
+On top of that, each site can have path rules in its settings: paths that aren't tracked at all (such as `/admin/*`), and paths that count as one page (such as `/u/*` for profile pages). This is a safety net, not a licence: a site should still not send personal data.
 
 ## What is never stored or logged
 

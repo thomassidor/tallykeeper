@@ -130,3 +130,30 @@ test('the live count is on the dashboard and at /live, for logged-in users', asy
     assert.match(start, /data-live-site="example\.com"/);
   } finally { await t.close(); }
 });
+
+// Logs in, then posts a dashboard form with the page's CSRF token.
+async function dashboard(t) {
+  const cookie = await loginCookie(t.base);
+  const page = await (await fetch(`${t.base}/`, { headers: { Cookie: cookie } })).text();
+  const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+  const get = (p) => fetch(`${t.base}${p}`, { headers: { Cookie: cookie } });
+  const post = (p, fields) => fetch(`${t.base}${p}`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ...fields, _csrf: csrf }).toString(),
+  });
+  return { cookie, get, post };
+}
+
+test('path rules are added and removed in a site\'s settings', async () => {
+  const t = await start();
+  try {
+    const d = await dashboard(t);
+    assert.strictEqual((await d.post('/sites/example.com/paths', { kind: 'mask', match: '/u/*' })).status, 303);
+    assert.strictEqual((await d.post('/sites/example.com/paths', { kind: 'mask', match: '/u' })).status, 400);
+    const settings = await (await d.get('/sites/example.com/settings')).text();
+    assert.match(settings, /Count as one page <code>\/u\/\*<\/code>/);
+    const id = t.db.prepare('SELECT id FROM path_rules').get().id;
+    assert.strictEqual((await d.post(`/sites/example.com/paths/${id}/delete`, {})).status, 303);
+    assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM path_rules').get().n, 0);
+  } finally { await t.close(); }
+});

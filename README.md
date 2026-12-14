@@ -102,7 +102,11 @@ From JavaScript:
 tallykeeper('Signup', { plan: 'pro' });
 ```
 
-Properties are a flat object of at most 10 strings, numbers or booleans, each value up to 100 characters. Don't put personal data in them.
+Properties are a flat object of at most 10 strings, numbers or booleans, each value up to 100 characters. Don't put personal data in them. As a safety net, the server replaces email addresses, tokens, IDs and long numbers in paths, UTM tags and properties with `:email`, `:token`, `:id` or `:number`, and the values of properties named like `email` or `phone` with `:redacted` ([PRIVACY.md](PRIVACY.md#personal-data-sent-by-mistake)).
+
+### Path rules
+
+In a site's settings, a path rule either stops tracking matching paths (*Don't track* `/admin/*`), or stores every matching path as the pattern, so they count as one page (*Count as one page* `/u/*`, for profile pages). `*` matches anything, slashes included.
 
 ### The dashboard
 

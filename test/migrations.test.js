@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { migrate } = require('../lib/db');
+const { migrate, VERSION } = require('../lib/db');
 
 test('migration 2 backfills visits for events stored by 0.1.0', () => {
   const db = new DatabaseSync(':memory:');
@@ -24,7 +24,7 @@ test('migration 2 backfills visits for events stored by 0.1.0', () => {
   const visits = db.prepare('SELECT start, last, pageviews, events, entry_path, exit_path, referrer FROM visits ORDER BY start').all();
   assert.deepStrictEqual(visits.map((v) => [v.start, v.last, v.pageviews, v.events, v.entry_path, v.referrer]),
     [[0, 10 * M, 2, 2, '/', 'github.com'], [5 * M, 5 * M, 1, 1, '/', null], [50 * M, 50 * M, 1, 1, '/', null]]);
-  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, VERSION);
 });
 
 test('migration 4 merges /page/ into /page, in events, visits and goals', () => {
@@ -58,4 +58,19 @@ test('after the rename, the old database file is moved and ek_ keys become tk_',
   assert.strictEqual(db.prepare('SELECT api_key FROM sites').get().api_key, 'tk_secret');
   assert.ok(!fs.existsSync(path.join(dir, 'eventkeeper.db')));
   db.close();
+});
+
+test('migration 6 redacts what was stored before', () => {
+  const db = new DatabaseSync(':memory:');
+  const files = ['schema.sql', 'migrations/002-visits.sql', 'migrations/003-visits-table.sql', 'migrations/004-trailing-slash.sql', 'migrations/005-tk-keys.sql'];
+  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
+  db.exec('PRAGMA user_version = 5');
+  db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
+  db.prepare(`INSERT INTO events (site_id, ts, name, path, visitor, session_start, utm_source, props)
+              VALUES (1, 0, 'pageview', '/u/a@b.dk', x'01', 0, 'a@b.dk', '{"email":"a@b.dk","plan":"pro"}')`).run();
+  db.prepare("INSERT INTO visits (site_id, visitor, start, last, pageviews, events, entry_path, exit_path) VALUES (1, x'01', 0, 0, 1, 1, '/u/a@b.dk', '/u/a@b.dk')").run();
+  migrate(db);
+  assert.deepStrictEqual({ ...db.prepare('SELECT path, utm_source, props FROM events').get() },
+    { path: '/u/:email', utm_source: ':email', props: '{"email":":redacted","plan":"pro"}' });
+  assert.deepStrictEqual({ ...db.prepare('SELECT entry_path, exit_path FROM visits').get() }, { entry_path: '/u/:email', exit_path: '/u/:email' });
 });
