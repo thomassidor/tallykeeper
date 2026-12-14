@@ -119,6 +119,7 @@ In a site's settings, a path rule either stops tracking matching paths (*Don't t
 - **Visits:** a visit ends after 30 minutes without activity. A bounce is a visit with one page view and nothing else. Visit duration runs from the first event to the last, so the time spent on the last page isn't counted. *Engaged time* is the time a visit's pages were shown and in use (with input in the last 30 seconds), last page included; the tracker reports it, with how far each page was scrolled, when a page is hidden or left. *Pages* shows each page's average time and scroll depth. A visit counts in the period it started in.
 - **Filters:** click any page, referrer, country, device, browser, OS or campaign to filter the whole dashboard by it. Filters stack, and each one is removed from the chips above the numbers. Referrer and UTM filters select whole visits, because a visit keeps its landing page's source on every event.
 - **Live:** the count next to the site's name is the visitors with an event in the last 5 minutes. It refreshes every 30 seconds, on the start page too, where `/live` gives the counts for every site.
+- **Speed:** long periods read daily rollups: the totals and lists of each UTC day that is over, counted once. They are exact, because a visitor hash only lasts one UTC day. A background job builds them (a month per site at a time); a filtered view reads the tables directly.
 - **Export:** *Export CSV* downloads what the dashboard shows, for the same period and filters, with up to 1,000 rows per list. It holds counts only.
 
 ### Goals
@@ -176,7 +177,11 @@ The code is laid out like this:
 - `lib/`:
   - `ingest.js`: an event in; a row out, and its visit's row updated.
   - `visitor.js`: the daily hash.
+  - `redact.js`: personal data in paths and props to placeholders, and path rules.
+  - `blocklist.js`: referrer spam.
   - `queries.js`: the dashboard numbers.
+  - `rollup.js`: daily rollups, so long periods stay fast.
+  - `tokens.js` and `annotations.js`: API tokens and chart notes.
   - `overview.js`: the start page, every site at once.
   - `server.js`: HTTP.
   - `dashboard/`: the pages.

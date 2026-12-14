@@ -85,7 +85,7 @@ Check how your own country's authority reads it. If a site wants to be strictly 
 
 ## Retention
 
-Events are deleted once they are older than each site's retention period. The default is 730 days, and it can be changed in the dashboard. The job runs every few minutes, together with the salt rotation.
+Events are deleted once they are older than each site's retention period, and with them the daily rollups (per-day counts that keep long periods fast) of the days they fall in. The default is 730 days, and it can be changed in the dashboard. The job runs every few minutes, together with the salt rotation.
 
 A site and all of its events can be deleted at any time from the dashboard, or with `tallykeeper site remove`.
 
