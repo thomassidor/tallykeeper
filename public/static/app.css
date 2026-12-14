@@ -94,6 +94,7 @@ h3 { font-size: 15px; margin: 0 0 8px; }
 .card.danger { border-color: var(--down); }
 .note { color: var(--ink-2); margin: 0; }
 .note.small { font-size: 13px; margin: -8px 0 16px; }
+.funnel .note.small { margin: 10px 0 0; }
 .error { color: var(--down); font-weight: 600; }
 .notice { color: var(--up); font-weight: 600; }
 
