@@ -75,7 +75,8 @@ const USAGE = `usage: tallykeeper <command>
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
 
 Every option can also be set in the environment: TK_HOST, TK_PORT, TK_DATA,
-TK_TRUST_PROXY, TK_TZ, TK_GEOIP, TK_GEOIP_UPDATE=1, TK_BACKUPS, TK_INSECURE_COOKIES=1.
+TK_TRUST_PROXY, TK_TZ, TK_GEOIP, TK_GEOIP_UPDATE=1, TK_BACKUPS, TK_INSECURE_COOKIES=1,
+TK_REFERRER_BLOCKLIST=spam.example,...
 --geoip-update downloads a new country database into the data directory when
 the one in use is more than a month old (checked daily). --backups N writes a
 copy to <data>/backups each day and keeps the newest N. Copies hold no salt

@@ -26,3 +26,10 @@ test('drops bots and empty user agents', () => {
   assert.ok(!isBot(FIREFOX));
   assert.ok(!isBot(IPHONE));
 });
+
+test('drops AI crawlers, automation and anything that is not a browser user agent', () => {
+  assert.ok(isBot('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0; +https://openai.com/bot'));
+  assert.ok(isBot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 PlaywrightTest'));
+  assert.ok(isBot('meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)'));
+  assert.ok(isBot('SomeCustomClient/1.0 (made by someone)'));
+});

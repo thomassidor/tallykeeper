@@ -60,6 +60,7 @@ A deployment that can't run commands in the container sets things up from the en
 | `TK_TZ` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP_UPDATE` | `1` (set in the image) downloads a new DB-IP Lite country file into the data directory when the one in use is more than a month old. `0` turns it off. |
 | `TK_BACKUPS` | Writes a consistent copy of the database to `/data/backups` each day and keeps the newest N (for example `7`). Copies hold no salt and no logins. Back up those files rather than the live database. |
+| `TK_REFERRER_BLOCKLIST` | Comma-separated referrer hosts to drop, on top of the built-in referrer-spam list. |
 
 `TK_DATA`, `TK_HOST`, `TK_PORT`, `TK_GEOIP` and `TK_GEOIP_UPDATE` are already set in the image.
 
@@ -133,7 +134,7 @@ For apps, [`sdk/`](sdk/README.md) has a small client for this endpoint with no d
 
 **`GET /healthz`**: returns `ok`.
 
-Both event endpoints answer `202`, rate-limit by IP in memory, and drop bots silently.
+Both event endpoints answer `202`, rate-limit by IP in memory, and drop bots silently. A browser event counts as a bot's when its user agent doesn't start with `Mozilla/5.0` or names a known crawler, monitor or automation tool (`lib/ua.js`). Events from known referrer-spam sites are dropped too (`lib/blocklist.js`); add hosts with `TK_REFERRER_BLOCKLIST=spam.example,other.example`.
 
 ## Develop
 
