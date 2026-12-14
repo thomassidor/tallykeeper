@@ -40,7 +40,7 @@ test('summary, visits, bounce rate and duration', () => {
   const { db, sites } = freshDb();
   seed(db);
   const sum = q.summary(db, today(sites[0]));
-  assert.deepStrictEqual(sum, { visitors: 2, pageviews: 5, events: 1, visits: 3, bounceRate: 1 / 3, visitDuration: Math.round((90e3 + 30e3 + 0) / 3) });
+  assert.deepStrictEqual(sum, { visitors: 2, pageviews: 5, events: 1, visits: 3, bounceRate: 1 / 3, visitDuration: Math.round((90e3 + 30e3 + 0) / 3), engagedTime: null });
 });
 
 test('a visit keeps its landing referrer, and filters select whole visits', () => {
@@ -94,7 +94,7 @@ test('breakdowns, events and props', () => {
   const { db, sites } = freshDb();
   seed(db);
   const r = today(sites[0]);
-  assert.deepStrictEqual({ ...q.breakdown(db, r, 'path')[0] }, { value: '/', visitors: 2, count: 2 });
+  assert.deepStrictEqual({ ...q.breakdown(db, r, 'path')[0] }, { value: '/', visitors: 2, count: 2, time: null, scroll: null });
   assert.deepStrictEqual(plain(q.customEvents(db, r)), [{ value: 'Signup', visitors: 1, count: 1 }]);
   assert.deepStrictEqual(plain(q.eventProps(db, r, 'Signup')), [{ key: 'plan', value: 'pro', visitors: 1, count: 1 }]);
   assert.throws(() => q.breakdown(db, r, 'visitor; DROP TABLE events'));
@@ -174,3 +174,28 @@ test('live visitors: an event in the last 5 minutes', () => {
   assert.strictEqual(q.live(db, sites[0].id, NOW + 3600e3 + q.LIVE_WINDOW + 1), 0);
   assert.strictEqual(q.live(db, sites[0].id, NOW + 60e3), 2);
 });
+
+test('engagement is added to the page view and its visit, and averaged per visit and per page', () => {
+  const { db, sites } = freshDb();
+  seed(db);
+  const r = today(sites[0]);
+  const engage = (ip, ua, u, e, s, ts) => hit2(db, ip, ua, { n: 'engagement', u, e, s }, ts);
+  assert.strictEqual(engage('10.0.0.1', FIREFOX, 'https://example.com/', 20e3, 50, NOW + 59e3), true);
+  assert.strictEqual(engage('10.0.0.1', FIREFOX, 'https://example.com/', 10e3, 30, NOW + 200e3), true, 'reports add up, scroll keeps its max');
+  assert.strictEqual(engage('10.0.0.2', IPHONE, 'https://example.com/blog/b', 5e3, 100, NOW + 3700e3), true);
+  assert.strictEqual(engage('10.0.0.2', IPHONE, 'https://example.com/never-seen', 5e3, 100, NOW + 3700e3), false, 'no page view to add it to');
+  assert.strictEqual(engage('10.0.0.2', IPHONE, 'https://example.com/', 99 * 60e3, 999, NOW + 3700e3), true, 'clamped');
+  const row = db.prepare("SELECT engaged, scroll FROM events WHERE path = '/' AND name = 'pageview' AND ts = ? ORDER BY id LIMIT 1").get(NOW);
+  assert.deepStrictEqual({ ...row }, { engaged: 30e3, scroll: 50 });
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM events').get().n, 7, 'engagement adds no events');
+  const sum = q.summary(db, r);
+  // Visits with reports: visitor 1 (30s), visitor 2's first visit (30 min, clamped), and the bounce (5s).
+  assert.strictEqual(sum.engagedTime, Math.round((30e3 + 30 * 60e3 + 5e3) / 3));
+  assert.strictEqual(q.summary(db, today(sites[0], { path: '/' })).engagedTime, Math.round((30e3 + 30 * 60e3) / 2), 'the page-filter path agrees');
+  const home = q.breakdown(db, r, 'path').find((x) => x.value === '/');
+  assert.deepStrictEqual([home.time, home.scroll], [(30e3 + 30 * 60e3) / 2, (50 + 100) / 2]);
+});
+
+function hit2(db, ip, ua, body, ts) {
+  return ingest(JSON.stringify(body), { db, geo: null, ip, ua, now: ts });
+}

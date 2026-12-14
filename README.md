@@ -25,7 +25,7 @@
 
 - **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
-- **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 1.7 KB gzipped.
+- **Small.** It's one Node process with one SQLite file and one runtime dependency (for the country lookup). The tracker is about 2.5 KB gzipped.
 - **First-party.** It's meant to be served from each site's own origin (`/_tk/`), so it needs no third-party domain and fits a strict CSP.
 - **Free software** under the [AGPL-3.0](LICENSE).
 
@@ -116,7 +116,7 @@ In a site's settings, a path rule either stops tracking matching paths (*Don't t
   - **not found**: a path that showed the not-found page (`data-404`) at least 3 times;
   - **quiet**: a site with no events for 2 days, or with none at all yet.
 - **Periods:** today, the last 7, 30 or 90 days, the last 12 months, or a custom range. Changes are shown against the period of the same length before it.
-- **Visits:** a visit ends after 30 minutes without activity. A bounce is a visit with one page view and nothing else. Visit duration runs from the first event to the last, so the time spent on the last page isn't counted. A visit counts in the period it started in.
+- **Visits:** a visit ends after 30 minutes without activity. A bounce is a visit with one page view and nothing else. Visit duration runs from the first event to the last, so the time spent on the last page isn't counted. *Engaged time* is the time a visit's pages were shown and in use (with input in the last 30 seconds), last page included; the tracker reports it, with how far each page was scrolled, when a page is hidden or left. *Pages* shows each page's average time and scroll depth. A visit counts in the period it started in.
 - **Filters:** click any page, referrer, country, device, browser, OS or campaign to filter the whole dashboard by it. Filters stack, and each one is removed from the chips above the numbers. Referrer and UTM filters select whole visits, because a visit keeps its landing page's source on every event.
 - **Live:** the count next to the site's name is the visitors with an event in the last 5 minutes. It refreshes every 30 seconds, on the start page too, where `/live` gives the counts for every site.
 - **Export:** *Export CSV* downloads what the dashboard shows, for the same period and filters, with up to 1,000 rows per list. It holds counts only.
@@ -132,6 +132,8 @@ Goals are set per site in the dashboard. A goal is either a custom event name or
 ```json
 { "n": "pageview", "u": "https://example.com/path?utm_source=x", "r": "https://referrer.example/", "d": "example.com", "p": {} }
 ```
+
+The tracker also sends `{ "n": "engagement", "u": …, "e": 15000, "s": 70 }` (milliseconds in use, percent scrolled) when a page is hidden or left. It is added to that page view rather than stored as an event, so `engagement` can't be used as a custom event name.
 
 **`POST /api/v1/event`**: for apps and servers. It needs the header `X-Site-Key: tk_…`, which the site's settings page shows. The body is the same, with `path` in place of `u` if you like. These events skip the bot filter and the browser/OS buckets.
 

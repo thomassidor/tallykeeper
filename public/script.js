@@ -23,21 +23,57 @@
     return l.origin + l.pathname + (q.length ? '?' + q.join('&') : '');
   }
 
-  function send(name, props) {
+  function post(body) {
     if (optedOut || (!debug && (local || nav.webdriver))) return;
-    var body = { n: String(name), u: pageUrl(), d: domain };
-    if (firstView && (name === 'pageview' || name === '404')) { body.r = d.referrer || null; firstView = false; }
-    if (props && typeof props === 'object') body.p = props;
     var json = JSON.stringify(body);
     if (debug) console.log('[tallykeeper]', body);
     if (nav.sendBeacon && nav.sendBeacon(endpoint, json)) return;
     if (w.fetch) w.fetch(endpoint, { method: 'POST', body: json, keepalive: true, credentials: 'omit' })['catch'](function () {});
   }
 
+  function send(name, props) {
+    var body = { n: String(name), u: pageUrl(), d: domain };
+    if (firstView && (name === 'pageview' || name === '404')) { body.r = d.referrer || null; firstView = false; }
+    if (props && typeof props === 'object') body.p = props;
+    post(body);
+  }
+
+  // Engagement: the time a page is shown and in use (input in the last 30
+  // seconds), and how far down it was scrolled, in steps of 10%. It is sent
+  // when the page is hidden or left, and added to that page view. Only the
+  // percentage leaves the browser, not the window or page size.
+  var viewed = null, engaged = 0, tickAt = 0, shown = !d.hidden, scroll = 0, sentScroll = 0;
+  function tick() {
+    var now = Date.now();
+    if (shown && tickAt) engaged += Math.min(now - tickAt, 30000);
+    tickAt = now;
+  }
+  function measure() {
+    var h = d.documentElement;
+    if (!h) return;
+    var total = Math.max(h.scrollHeight, d.body ? d.body.scrollHeight : 0);
+    var p = total ? Math.min(100, Math.round(((w.scrollY || h.scrollTop || 0) + (w.innerHeight || h.clientHeight)) / total * 10) * 10) : 100;
+    if (p > scroll) scroll = p;
+  }
+  function flush() {
+    if (!viewed) return;
+    tick(); measure();
+    var e = Math.round(engaged / 1000) * 1000;
+    if (e < 1000 && scroll <= sentScroll) return;
+    post({ n: 'engagement', u: viewed, d: domain, e: e, s: scroll });
+    engaged = 0; sentScroll = scroll;
+  }
+  function track(e) {
+    if (e.type === 'scroll') measure();
+    tick();
+  }
+
   function pageview() {
     if (l.pathname === lastPath) return;
+    flush();
     lastPath = l.pathname;
     send('pageview');
+    viewed = pageUrl(); engaged = 0; scroll = 0; sentScroll = 0; tickAt = Date.now();
   }
 
   // Public API: tallykeeper('Signup', { plan: 'pro' })
@@ -76,6 +112,12 @@
   }
   d.addEventListener('click', onClick, true);
   d.addEventListener('auxclick', onClick, true);
+  var opts = { passive: true, capture: true };
+  ['scroll', 'keydown', 'pointerdown', 'pointermove', 'touchstart'].forEach(function (t) { w.addEventListener(t, track, opts); });
+  d.addEventListener('visibilitychange', function () {
+    if (d.hidden) { flush(); shown = false; } else { shown = true; tickAt = Date.now(); }
+  });
+  w.addEventListener('pagehide', flush);
 
   // A not-found page (data-404 on its snippet) sends a '404' event with the
   // path instead of a page view, so broken links don't count as pages.

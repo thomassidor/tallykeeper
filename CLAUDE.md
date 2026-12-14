@@ -14,7 +14,8 @@ Thomas decided these on 2026-12-13:
   - custom events with small props;
   - browser, OS, device and country buckets;
   - outbound links and downloads;
-  - goals.
+  - goals;
+  - engaged time and scroll depth per page view (added 2026-12-14): the tracker sends them when a page is hidden, and they are added to the page view, not stored as events. Scroll depth is a percentage in steps of 10, and no window or page size is sent.
 - **Visits** (added 2026-12-13, 0.2.0): an event joins the visitor's visit if it comes less than 30 minutes after their previous one. Each event stores `session_start` and the visit's landing referrer and UTM tags, so filters select whole visits.
 - **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events later.
 - **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. The code is CommonJS, tested with `node --test`, in the same style as sitekeeper. Keep dependencies minimal; `maxmind` is the only one.

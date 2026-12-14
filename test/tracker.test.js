@@ -8,8 +8,10 @@ const vm = require('node:vm');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'public', 'script.js'), 'utf8');
 
-function run(href, attrs = {}, referrer = '', navExtra = {}) {
+function run(href, attrs = {}, referrer = '', navExtra = {}, env = {}) {
   const sent = [];
+  const listeners = {};
+  const on = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
   const url = new URL(href);
   const script = {
     src: `${url.origin}/_tk/script.js`,
@@ -17,15 +19,18 @@ function run(href, attrs = {}, referrer = '', navExtra = {}) {
     hasAttribute: (n) => n in attrs,
   };
   const window = {
-    addEventListener() {},
+    addEventListener: on,
     location: { hostname: url.hostname, protocol: url.protocol, origin: url.origin, pathname: url.pathname, search: url.search, host: url.host },
-    document: { currentScript: script, referrer, addEventListener() {} },
+    document: { currentScript: script, referrer, addEventListener: on, hidden: false, ...(env.document || {}) },
     navigator: { sendBeacon: (to, body) => { sent.push({ to, body: JSON.parse(body) }); return true; }, ...navExtra },
     history: { pushState() {} },
+    Date: env.Date || Date,
     console,
   };
   window.window = window;
   vm.runInNewContext(SOURCE, { ...window, window });
+  sent.fire = (type, e = {}) => (listeners[type] || []).forEach((fn) => fn({ type, ...e }));
+  sent.window = window;
   return sent;
 }
 
@@ -53,4 +58,26 @@ test('data-respect-gpc sends nothing when Global Privacy Control or Do Not Track
   // Without the attribute the signals are not looked at: the tracker stores
   // and follows nothing either way (PRIVACY.md).
   assert.strictEqual(run('https://example.com/', {}, '', { globalPrivacyControl: true }).length, 1);
+});
+
+test('engagement: time in use is sent when the page is hidden, once, with the page it belongs to', () => {
+  let clock = 1e6;
+  const doc = { hidden: false, documentElement: { scrollHeight: 2000, scrollTop: 0, clientHeight: 500 }, body: null };
+  const sent = run('https://example.com/post?utm_source=x', {}, '', {}, { Date: { now: () => clock }, document: doc });
+  sent.window.document.documentElement = doc.documentElement;
+  clock += 10e3; sent.fire('pointermove');
+  clock += 5e3;
+  sent.window.document.hidden = true; sent.fire('visibilitychange');
+  clock += 1e3; sent.fire('pagehide');
+  const reports = sent.filter((x) => x.body.n === 'engagement');
+  assert.strictEqual(reports.length, 1);
+  assert.deepStrictEqual(reports[0].body, { n: 'engagement', u: 'https://example.com/post?utm_source=x', d: 'example.com', e: 15e3, s: 30 });
+});
+
+test('engagement: an idle stretch counts at most 30 seconds', () => {
+  let clock = 1e6;
+  const sent = run('https://example.com/', {}, '', {}, { Date: { now: () => clock } });
+  clock += 10 * 60e3; sent.fire('keydown');
+  sent.fire('pagehide');
+  assert.strictEqual(sent.find((x) => x.body.n === 'engagement').body.e, 30e3);
 });

@@ -19,6 +19,7 @@ Each event is one row with these fields (see `lib/schema.sql`):
 | Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. The server may download a new copy of the file each month; that request carries nothing about visitors. |
 | Visitor | 16 random-looking bytes | The daily visitor hash: see below |
 | Visit start | 2026-12-13 10:01 | When the visit this event belongs to began. A visit ends after 30 minutes without events. |
+| Time in use, scroll depth | `42s`, `70%` | Per page view: how long the page was shown and in use (input in the last 30 seconds), and how far down it was scrolled, in steps of 10%. The browser works the percentage out from the page's and window's heights and sends only the percentage; neither height is sent. |
 | Properties | `{"plan": "pro"}` | Whatever the site attaches to a custom event. There are at most 10, and they are short. Personal data in them is replaced (see below). |
 
 ## Personal data sent by mistake
@@ -37,7 +38,7 @@ On top of that, each site can have path rules in its settings: paths that aren't
 - Full user agent strings
 - Full page URLs with query strings, or full referrer URLs
 - Cookies, localStorage, sessionStorage or any other storage in the browser. The tracker sets and reads none.
-- Device IDs, advertising IDs or fingerprints. The tracker reads no screen size, fonts, canvas or similar.
+- Device IDs, advertising IDs or fingerprints. The tracker reads no screen size, fonts, canvas or similar. It reads the window's and the page's height only to work out a scroll percentage, and sends just that.
 - Anything that follows a person across days or across sites
 
 The tallykeeper server writes no access log.
