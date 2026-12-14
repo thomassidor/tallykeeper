@@ -60,6 +60,13 @@ pre { background: var(--page); border: 1px solid var(--border); border-radius: 8
 .brand img { display: block; width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 0 0 1px rgba(244, 241, 232, 0.18); }
 .top button.link { color: var(--brand-paper); opacity: 0.85; }
 .top button.link:hover { opacity: 1; }
+.top .user { display: flex; gap: 18px; align-items: baseline; }
+.top .user a { color: var(--brand-paper); opacity: 0.85; }
+.top .user a:hover { opacity: 1; }
+table.tokens { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
+table.tokens th, table.tokens td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); }
+table.tokens th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+.created { border-color: var(--brand-lime); box-shadow: 0 0 0 2px var(--brand-lime); }
 main { max-width: 1080px; margin: 0 auto; padding: 20px; }
 footer { max-width: 1080px; margin: 0 auto; padding: 8px 20px 32px; color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 8px; }
 footer svg { flex: none; width: 16px; height: 16px; }

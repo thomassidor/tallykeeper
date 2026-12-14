@@ -172,3 +172,50 @@ test('funnels are set in settings and shown on the dashboard', async () => {
     assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM funnels').get().n, 0);
   } finally { await t.close(); }
 });
+
+test('the stats API needs a read token and returns the dashboard counts as JSON', async () => {
+  const t = await start();
+  try {
+    const tokens = require('../lib/tokens');
+    const read = tokens.createToken(t.db, 'widget', 'read');
+    const annotate = tokens.createToken(t.db, 'deploy', 'annotate');
+    await fetch(`${t.base}/_tk/e`, {
+      method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }),
+    });
+    const get = (p, tok) => fetch(`${t.base}${p}`, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+    assert.strictEqual((await get('/api/v1/sites')).status, 401);
+    assert.strictEqual((await get('/api/v1/sites', annotate)).status, 401, 'an annotate token cannot read');
+    assert.strictEqual((await get('/api/v1/sites', 'tkt_notarealtokenatallnotarealtoken')).status, 401);
+    const list = await (await get('/api/v1/sites', read)).json();
+    assert.deepStrictEqual(list, { sites: [{ domain: 'example.com', live: 1, today: { visitors: 1, visits: 1, pageviews: 1 } }] });
+    const res = await get('/api/v1/stats?site=example.com&period=7d&limit=5', read);
+    assert.strictEqual(res.status, 200);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    const stats = await res.json();
+    assert.strictEqual(stats.site, 'example.com');
+    assert.strictEqual(stats.summary.pageviews, 1);
+    assert.strictEqual(stats.pages[0].value, '/hello');
+    assert.strictEqual(stats.series.length, 7);
+    assert.ok(!JSON.stringify(stats).includes(t.sites[0].api_key), 'the site key stays out');
+    assert.strictEqual((await get('/api/v1/stats?site=nope.org', read)).status, 404);
+    assert.ok(t.db.prepare("SELECT last_used_at FROM api_tokens WHERE name = 'widget'").get().last_used_at);
+  } finally { await t.close(); }
+});
+
+test('tokens are made, shown once and revoked in the settings', async () => {
+  const t = await start();
+  try {
+    const d = await dashboard(t);
+    const made = await d.post('/settings/tokens', { name: 'Phone', scope: 'read' });
+    assert.strictEqual(made.status, 200);
+    const token = (await made.text()).match(/tkt_[A-Za-z0-9_-]+/)[0];
+    assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM api_tokens').get().n, 1);
+    const settings = await (await d.get('/settings')).text();
+    assert.ok(!settings.includes(token), 'the token is not shown again');
+    assert.match(settings, /Phone/);
+    const id = t.db.prepare('SELECT id FROM api_tokens').get().id;
+    assert.strictEqual((await d.post(`/settings/tokens/${id}/delete`, {})).status, 303);
+    assert.strictEqual((await fetch(`${t.base}/api/v1/sites`, { headers: { Authorization: `Bearer ${token}` } })).status, 401);
+  } finally { await t.close(); }
+});

@@ -143,6 +143,13 @@ The tracker also sends `{ "n": "engagement", "u": …, "e": 15000, "s": 70 }` (m
 
 For apps, [`sdk/`](sdk/README.md) has a small client for this endpoint with no dependencies, for Node and browsers.
 
+**`GET /api/v1/sites`** and **`GET /api/v1/stats`**: the stats API, for a widget or a script. They need a *read* token, made in the dashboard's *Settings* (or with `tallykeeper token add <name>`) and sent as `Authorization: Bearer tkt_…`. A token is shown once; only its hash is stored, and backups leave tokens out.
+
+- `/api/v1/sites` lists every site with its live count and today's visitors, visits and page views.
+- `/api/v1/stats?site=example.com` returns what the dashboard shows for one site: the summary and the period before it, the chart's series, the lists (pages with time and scroll, entry and exit pages, referrers, countries, devices, browsers, OS, UTM sources and campaigns), custom events with their properties, goals and funnels. It takes the dashboard's query parameters: `period` (`today`, `7d`, `30d`, `90d`, `12mo` or `custom` with `from` and `to`), filters like `f.referrer=github.com`, and `limit` (rows per list, up to 100).
+
+Both answer JSON with counts only, like the dashboard, and are rate-limited per token.
+
 **`GET /healthz`**: returns `ok`.
 
 Both event endpoints answer `202`, rate-limit by IP in memory, and drop bots silently. A browser event counts as a bot's when its user agent doesn't start with `Mozilla/5.0` or names a known crawler, monitor or automation tool (`lib/ua.js`). Events from known referrer-spam sites are dropped too (`lib/blocklist.js`); add hosts with `TK_REFERRER_BLOCKLIST=spam.example,other.example`.

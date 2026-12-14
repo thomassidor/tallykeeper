@@ -13,7 +13,7 @@ function parseArgs(argv) {
     const eq = a.indexOf('=');
     if (eq > 0) opts[a.slice(2, eq)] = a.slice(eq + 1);
     else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')
-      && ['host', 'port', 'data', 'trust-proxy', 'tz', 'geoip', 'username', 'backups'].includes(a.slice(2))) opts[a.slice(2)] = argv[++i];
+      && ['host', 'port', 'data', 'trust-proxy', 'tz', 'geoip', 'username', 'backups', 'scope'].includes(a.slice(2))) opts[a.slice(2)] = argv[++i];
     else opts[a.slice(2)] = true;
   }
   return { args, opts };
@@ -70,6 +70,8 @@ const USAGE = `usage: tallykeeper <command>
   admin set-password [--username admin]   (reads the password from stdin when piped)
   admin hash-password                      print a hash for TK_ADMIN_PASSWORD_HASH
   site add <domain> | site list | site remove <domain>
+  token add <name> [--scope read|annotate] | token list | token remove <id>
+                                           API tokens: read the stats API, or add annotations
   geoip fetch                              download the DB-IP Lite country database
   backup <file>                            write a consistent copy of the database
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
@@ -164,6 +166,24 @@ async function main() {
       console.log(sites.removeSite(db, arg) ? `Removed ${arg} and its events.` : `No site ${arg}.`);
       return;
     }
+  }
+
+  if (cmd === 'token') {
+    const tokens = require('../lib/tokens');
+    const db = openDb();
+    if (sub === 'add' && arg) {
+      const t = tokens.createToken(db, arg, opts.scope || 'read');
+      console.log(`Made ${opts.scope || 'read'} token "${arg}". It is shown only now:\n${t}`);
+      return;
+    }
+    if (sub === 'list') {
+      for (const t of tokens.listTokens(db)) {
+        const used = t.last_used_at ? new Date(t.last_used_at).toISOString().slice(0, 10) : 'never';
+        console.log(`${t.id}\t${t.scope}\t${t.name}\tlast used ${used}`);
+      }
+      return;
+    }
+    if (sub === 'remove' && arg) { tokens.removeToken(db, arg); console.log(`Removed token ${arg}.`); return; }
   }
 
   if (cmd === 'geoip' && sub === 'fetch') {
