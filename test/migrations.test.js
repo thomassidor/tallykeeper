@@ -24,5 +24,23 @@ test('migration 2 backfills visits for events stored by 0.1.0', () => {
   const visits = db.prepare('SELECT start, last, pageviews, events, entry_path, exit_path, referrer FROM visits ORDER BY start').all();
   assert.deepStrictEqual(visits.map((v) => [v.start, v.last, v.pageviews, v.events, v.entry_path, v.referrer]),
     [[0, 10 * M, 2, 2, '/', 'github.com'], [5 * M, 5 * M, 1, 1, '/', null], [50 * M, 50 * M, 1, 1, '/', null]]);
-  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, 4);
+});
+
+test('migration 4 merges /page/ into /page, in events, visits and goals', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  const files = ['schema.sql', 'migrations/002-visits.sql', 'migrations/003-visits-table.sql'];
+  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
+  db.exec('PRAGMA user_version = 3');
+  db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'ek_x', 0)").run();
+  for (const [ts, p] of [[0, '/blog/'], [1, '/'], [2, '//']]) {
+    db.prepare("INSERT INTO events (site_id, ts, name, path, visitor, session_start) VALUES (1, ?, 'pageview', ?, x'01', ?)").run(ts, p, ts);
+    db.prepare("INSERT INTO visits (site_id, visitor, start, last, pageviews, events, entry_path, exit_path) VALUES (1, x'01', ?, ?, 1, 1, ?, ?)").run(ts, ts, p, p);
+  }
+  for (const m of ['/pricing/', '/pricing', '/docs/', '/blog/*']) db.prepare("INSERT INTO goals (site_id, kind, match) VALUES (1, 'path', ?)").run(m);
+  migrate(db);
+  assert.deepStrictEqual(db.prepare('SELECT path FROM events ORDER BY ts').all().map((r) => r.path), ['/blog', '/', '/']);
+  assert.deepStrictEqual(db.prepare('SELECT entry_path FROM visits ORDER BY start').all().map((r) => r.entry_path), ['/blog', '/', '/']);
+  assert.deepStrictEqual(db.prepare('SELECT match FROM goals ORDER BY match').all().map((r) => r.match), ['/blog/*', '/docs', '/pricing']);
 });

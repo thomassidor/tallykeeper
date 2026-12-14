@@ -32,6 +32,15 @@ test('the schema has no column for IP, user agent or full URLs', () => {
   for (const bad of ['ip', 'user_agent', 'ua', 'url', 'query', 'cookie']) assert.ok(!cols.includes(bad), bad);
 });
 
+test('a trailing slash is dropped from paths, but / stays', () => {
+  const { db, sites } = freshDb();
+  const path = (u) => buildEvent({ n: 'pageview', u }, ctx(db)).path;
+  assert.strictEqual(path('https://example.com/blog/'), '/blog');
+  assert.strictEqual(path('https://example.com/blog//'), '/blog');
+  assert.strictEqual(path('https://example.com/'), '/');
+  assert.strictEqual(buildEvent({ n: 'Signup', path: '/a/?x=1' }, ctx(db, { site: sites[0] })).path, '/a');
+});
+
 test('internal referrers are dropped', () => {
   const { db } = freshDb();
   const row = buildEvent({ n: 'pageview', u: 'https://example.com/b', r: 'https://example.com/a' }, ctx(db));

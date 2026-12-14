@@ -87,7 +87,7 @@ Properties are a flat object of at most 10 strings, numbers or booleans, each va
 
 ### Goals
 
-Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
+Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). Paths are stored without a trailing slash, so `/blog/` and `/blog` are one page. The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
 
 ## The API
 
