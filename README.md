@@ -1,6 +1,27 @@
-# tallykeeper
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg">
+    <img src="brand/wordmark.svg" alt="tallykeeper" width="330" height="64">
+  </picture>
+</p>
 
-Privacy- and GDPR-first web analytics you host yourself: page views, visits, bounce rate, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
+<h3 align="center">You keep the tally. Your visitors keep their privacy.</h3>
+
+<p align="center">
+  <a href="https://tallykeeper.thomassidor.com">Website</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="#run-it">Run it</a> ·
+  <a href="LICENSE">AGPL-3.0</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/img/dashboard-dark.webp">
+    <img src="website/img/dashboard.webp" alt="tallykeeper's dashboard for example.com: unique visitors, visits, page views, bounce rate, visit duration and custom events for the last 30 days, a line chart of visitors and page views, and the top pages" width="800">
+  </picture>
+</p>
+
+**tallykeeper** is privacy- and GDPR-first web analytics you host yourself: page views, visits, bounce rate, custom events, goals, referrers, campaigns, countries and devices, without cookies, without storing personal data, and so without a consent banner.
 
 - **No cookies and nothing stored in the browser.** Unique visitors are counted with a hash that changes every day and can't be linked back afterwards ([PRIVACY.md](PRIVACY.md)).
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser.
@@ -131,5 +152,5 @@ The code is laid out like this:
   - `server.js`: HTTP.
   - `dashboard/`: the pages.
 - `public/script.js`: the tracker.
-- `brand/`: the mark, the wordmark and the visual identity ([BRAND.md](brand/BRAND.md)).
+- `brand/`: the mark, the wordmark (light and dark) and the visual identity ([BRAND.md](brand/BRAND.md)).
 - `website/`: tallykeeper.thomassidor.com, one static page with no build step.

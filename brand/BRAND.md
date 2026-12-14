@@ -9,7 +9,8 @@ privacy.**
 
 - `mark.svg`: the mark, a navy tile with paper strokes and a lime cross-stroke. Use it from 16 px up.
 - `mark-mono.svg`: one colour (`currentColor`), for print, stamps and places where the tile won't fit.
-- `wordmark.svg`: mark and name side by side. The name is always lowercase: **tallykeeper**.
+- `wordmark.svg`: mark and name side by side, ink text for light backgrounds. The name is always lowercase: **tallykeeper**.
+- `wordmark-dark.svg`: the same with paper text, for dark backgrounds (the README uses it in GitHub's dark mode).
 
 Keep clear space of a quarter of the tile around the mark. Don't recolour the strokes, rotate the
 tile or add a sixth stroke.
