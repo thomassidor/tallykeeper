@@ -90,3 +90,24 @@ test('X-Forwarded-For is only trusted from the proxy', () => {
   assert.strictEqual(clientIp(req('203.0.113.1', '9.9.9.9'), ['127.0.0.1']), '203.0.113.1');
   assert.strictEqual(clientIp(req('172.18.0.1', '9.9.9.9'), 'all'), '9.9.9.9');
 });
+
+test('CSV export: the dashboard view as counts, logged in only, formulas defused', async () => {
+  const t = await start();
+  try {
+    const hit = (u) => fetch(`${t.base}/_ek/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u }) });
+    await hit('https://example.com/b?utm_source=%3DSUM(1)'); // lands first: the visit's source
+    await hit('https://example.com/a');
+    const url = `${t.base}/sites/example.com/export.csv?period=today`;
+    assert.strictEqual((await fetch(url, { redirect: 'manual' })).status, 303);
+    const res = await fetch(url, { headers: { Cookie: await loginCookie(t.base) } });
+    assert.strictEqual(res.status, 200);
+    assert.match(res.headers.get('content-type'), /^text\/csv/);
+    assert.match(res.headers.get('content-disposition'), /attachment; filename="example\.com-today-\d{4}-\d{2}-\d{2}\.csv"/);
+    const csv = await res.text();
+    assert.ok(csv.startsWith('list,value,visitors,count,count_of\r\n'));
+    assert.match(csv, /\r\nsummary,page views,,2,pageviews\r\n/);
+    assert.match(csv, /\r\npages,\/a,1,1,pageviews\r\n/);
+    assert.match(csv, /\r\nutm sources,'=SUM\(1\),1,2,pageviews\r\n/, 'a formula is defused with a leading quote');
+    assert.ok(!/(^|,)=/m.test(csv), 'no cell starts with =');
+  } finally { await t.close(); }
+});

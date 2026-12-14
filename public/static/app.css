@@ -67,6 +67,7 @@ h1 { font-size: 26px; margin: 0 0 12px; letter-spacing: -0.03em; }
 h2 { font-size: 18px; margin: 0 0 12px; letter-spacing: -0.02em; }
 h3 { font-size: 15px; margin: 0 0 8px; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.head .actions { display: flex; gap: 16px; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
 .card.narrow { max-width: 420px; margin: 48px auto; }
