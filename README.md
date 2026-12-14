@@ -125,6 +125,16 @@ In a site's settings, a path rule either stops tracking matching paths (*Don't t
 
 Goals are set per site in the dashboard. A goal is either a custom event name or a page path, where `*` is a wildcard (for example `/blog/*`). Paths are stored without a trailing slash, so `/blog/` and `/blog` are one page. The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
 
+### Annotations
+
+Annotations are short notes on a site's chart, such as "Deployed v1.2" or "Posted on HN". They show as a dashed line with a marker, in the chart's readout and under it. Add them in a site's settings, or from a script with an *annotate* token, which can do nothing else:
+
+```sh
+curl -H "Authorization: Bearer tkt_…" -d '{"site": "example.com", "text": "Deployed v1.2"}' https://stats.example.com/api/v1/annotations
+```
+
+`ts` (ms since epoch, or an ISO 8601 time) sets when it happened; the default is now. A deploy script can send one on every deploy.
+
 ### Funnels
 
 A funnel is 2 to 8 steps, set in a site's settings one per line: a page path (`/pricing`, `/blog/*`) or a custom event name (`Signup`). The dashboard shows how many visitors took the steps in that order within one visit, with anything in between, and how many dropped off at each step. A visitor counts once, at the furthest step any of their visits reached. Filters apply to funnels, except a page filter.

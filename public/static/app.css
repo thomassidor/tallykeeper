@@ -66,6 +66,11 @@ pre { background: var(--page); border: 1px solid var(--border); border-radius: 8
 table.tokens { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
 table.tokens th, table.tokens td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); }
 table.tokens th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+.chart .note-line { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .note-mark { fill: var(--ink-2); }
+.chart ul.notes { list-style: none; margin: 8px 0 0; padding: 0; color: var(--ink-2); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.chart ul.notes .when, .goals .when { font-variant-numeric: tabular-nums; color: var(--ink-2); margin-right: 4px; }
+.tooltip .n { color: var(--ink-2); font-size: 12px; margin-top: 4px; max-width: 220px; }
 .created { border-color: var(--brand-lime); box-shadow: 0 0 0 2px var(--brand-lime); }
 main { max-width: 1080px; margin: 0 auto; padding: 20px; }
 footer { max-width: 1080px; margin: 0 auto; padding: 8px 20px 32px; color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 8px; }

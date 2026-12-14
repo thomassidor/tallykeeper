@@ -59,6 +59,9 @@ document.addEventListener('DOMContentLoaded', function () {
         var n = document.createElement('span'); n.textContent = s.label;
         r.append(key, b, n); tip.appendChild(r);
       });
+      (data.notes && data.notes[i] || []).forEach(function (text) {
+        var nt = document.createElement('div'); nt.className = 'n'; nt.textContent = '▾ ' + text; tip.appendChild(nt);
+      });
       tip.hidden = false;
       var scale = svg.getBoundingClientRect().width / data.W;
       var px = x * scale;

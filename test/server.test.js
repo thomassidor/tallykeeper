@@ -219,3 +219,34 @@ test('tokens are made, shown once and revoked in the settings', async () => {
     assert.strictEqual((await fetch(`${t.base}/api/v1/sites`, { headers: { Authorization: `Bearer ${token}` } })).status, 401);
   } finally { await t.close(); }
 });
+
+test('annotations: added by an annotate token or in settings, and drawn on the chart', async () => {
+  const NOW = Date.UTC(2026, 11, 14, 12);
+  const t = await start({ now: () => NOW, tz: 'Europe/Copenhagen' });
+  try {
+    const tokens = require('../lib/tokens');
+    const annotate = tokens.createToken(t.db, 'deploy', 'annotate');
+    const read = tokens.createToken(t.db, 'widget', 'read');
+    const post = (tok, body) => fetch(`${t.base}/api/v1/annotations`, {
+      method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.strictEqual((await post(read, { site: 'example.com', text: 'x' })).status, 401, 'a read token cannot annotate');
+    assert.strictEqual((await post(annotate, { site: 'nope.org', text: 'x' })).status, 404);
+    assert.strictEqual((await post(annotate, { site: 'example.com', text: '  ' })).status, 400);
+    const ok = await post(annotate, { site: 'example.com', text: 'Deployed <v1.2>' });
+    assert.strictEqual(ok.status, 201);
+    assert.strictEqual((await post(annotate, { site: 'example.com', text: 'Old', ts: '2026-12-10T09:00:00Z' })).status, 201);
+    const d = await dashboard(t);
+    assert.strictEqual((await d.post('/sites/example.com/annotations', { date: '2026-12-12', text: 'Posted on HN' })).status, 303);
+    const page = await (await d.get('/sites/example.com?period=7d')).text();
+    assert.strictEqual((page.match(/class="note-line"/g) || []).length, 3);
+    assert.match(page, /Deployed &lt;v1.2&gt;/);
+    const settings = await (await d.get('/sites/example.com/settings')).text();
+    assert.match(settings, /<span class="when">2026-12-12<\/span> Posted on HN/, 'the date is the local one');
+    const stats = await (await fetch(`${t.base}/api/v1/stats?site=example.com&period=7d`, { headers: { Authorization: `Bearer ${read}` } })).json();
+    assert.deepStrictEqual(stats.annotations.map((a) => a.text), ['Old', 'Posted on HN', 'Deployed <v1.2>']);
+    const id = t.db.prepare("SELECT id FROM annotations WHERE text = 'Old'").get().id;
+    assert.strictEqual((await d.post(`/sites/example.com/annotations/${id}/delete`, {})).status, 303);
+    assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM annotations').get().n, 2);
+  } finally { await t.close(); }
+});
