@@ -42,7 +42,8 @@ h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); max-width: 22ch; margin-bottom: 28px
 .hero { background: var(--ink); color: var(--paper); padding-top: clamp(48px, 9vw, 104px); }
 .hero .kicker { color: rgba(244, 241, 232, 0.7); }
 .hero .kicker::before { -webkit-text-stroke: 0; }
-.hero h1 { font-size: clamp(3rem, 9vw, 6.4rem); letter-spacing: -0.045em; line-height: 0.95; }
+.hero h1 { font-size: clamp(2.4rem, 6.4vw, 5rem); letter-spacing: -0.045em; line-height: 1; max-width: 10.5em; text-wrap: balance; }
+.hero h1 .h1-2 { color: rgba(244, 241, 232, 0.62); }
 .hero h1::after { content: ""; display: block; width: 1.3em; height: 0.09em; margin-top: 0.22em; background: var(--lime); border-radius: 99px; transform: rotate(-8deg); transform-origin: left; }
 .lede { max-width: 40em; margin: 26px 0 0; font-size: clamp(1.05rem, 1.6vw, 1.2rem); color: rgba(244, 241, 232, 0.82); }
 .btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 0; }
