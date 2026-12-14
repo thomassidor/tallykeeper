@@ -63,7 +63,7 @@ The trade-off: a person who visits on two days counts as two visitors, and "uniq
   - Several national authorities, such as the French CNIL, exempt audience measurement from consent when it is strictly limited. It must serve only the site's own statistics, produce only anonymous aggregate output, not follow people across sites or over time, and not be shared with others. tallykeeper is built to meet those conditions.
   - Other authorities have not taken a clear position.
 
-Check how your own country's authority reads it. If a site wants to be strictly cautious, it can load the tracker only after consent. tallykeeper is still useful then.
+Check how your own country's authority reads it. If a site wants to be strictly cautious, it can load the tracker only after consent, or add `data-respect-gpc` to the snippet so that nothing is sent for visitors whose browser signals Global Privacy Control or Do Not Track. tallykeeper is still useful then.
 
 **GDPR.**
 - The visitor hash is pseudonymous data for as long as the day's salt exists, so it should be treated as personal data until the salt is deleted.

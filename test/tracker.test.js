@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'public', 'script.js'), 'utf8');
 
-function run(href, attrs = {}, referrer = '') {
+function run(href, attrs = {}, referrer = '', navExtra = {}) {
   const sent = [];
   const url = new URL(href);
   const script = {
@@ -20,7 +20,7 @@ function run(href, attrs = {}, referrer = '') {
     addEventListener() {},
     location: { hostname: url.hostname, protocol: url.protocol, origin: url.origin, pathname: url.pathname, search: url.search, host: url.host },
     document: { currentScript: script, referrer, addEventListener() {} },
-    navigator: { sendBeacon: (to, body) => { sent.push({ to, body: JSON.parse(body) }); return true; } },
+    navigator: { sendBeacon: (to, body) => { sent.push({ to, body: JSON.parse(body) }); return true; }, ...navExtra },
     history: { pushState() {} },
     console,
   };
@@ -44,4 +44,13 @@ test('data-404 sends a 404 event with the path instead of a page view', () => {
 
 test('nothing is sent from localhost unless data-debug is set', () => {
   assert.strictEqual(run('http://localhost:3000/').length, 0);
+});
+
+test('data-respect-gpc sends nothing when Global Privacy Control or Do Not Track is on', () => {
+  assert.strictEqual(run('https://example.com/', { 'data-respect-gpc': '' }, '', { globalPrivacyControl: true }).length, 0);
+  assert.strictEqual(run('https://example.com/', { 'data-respect-gpc': '' }, '', { doNotTrack: '1' }).length, 0);
+  assert.strictEqual(run('https://example.com/', { 'data-respect-gpc': '' }, '', { doNotTrack: '0' }).length, 1);
+  // Without the attribute the signals are not looked at: the tracker stores
+  // and follows nothing either way (PRIVACY.md).
+  assert.strictEqual(run('https://example.com/', {}, '', { globalPrivacyControl: true }).length, 1);
 });

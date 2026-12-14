@@ -86,6 +86,7 @@ Then add the snippet to every page:
 - `data-domain="example.com"` sets the site's domain. By default it is the page's host name without `www.`.
 - `data-api="https://…/_tk/e"` sends events somewhere other than next to the script. The page must then be on the site's domain or a subdomain of it: tallykeeper refuses browser events whose `Origin` is another site, unless they arrive through that site's own `/_tk/` proxy.
 - On `localhost` nothing is sent, unless `data-debug` is set; that also logs each event to the console.
+- `data-respect-gpc` makes the tracker send nothing at all for visitors whose browser sends [Global Privacy Control](https://globalprivacycontrol.org/) or Do Not Track. tallykeeper stores nothing that identifies or follows a person either way, so this is for sites that want to be strictly cautious.
 
 ### Custom events
 

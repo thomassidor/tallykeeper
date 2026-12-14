@@ -9,6 +9,10 @@
   var domain = attr('data-domain') || l.hostname.replace(/^www\./, '');
   var debug = s.hasAttribute('data-debug');
   var local = /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(l.hostname) || l.protocol === 'file:';
+  // data-respect-gpc: send nothing when the browser asks not to be tracked
+  // (Global Privacy Control, or the older Do Not Track).
+  var optedOut = s.hasAttribute('data-respect-gpc') &&
+    (nav.globalPrivacyControl === true || nav.doNotTrack === '1' || w.doNotTrack === '1');
   var firstView = true, lastPath = null;
 
   // The page URL without its query string, except UTM campaign parameters,
@@ -20,7 +24,7 @@
   }
 
   function send(name, props) {
-    if (!debug && (local || nav.webdriver)) return;
+    if (optedOut || (!debug && (local || nav.webdriver))) return;
     var body = { n: String(name), u: pageUrl(), d: domain };
     if (firstView && (name === 'pageview' || name === '404')) { body.r = d.referrer || null; firstView = false; }
     if (props && typeof props === 'object') body.p = props;
