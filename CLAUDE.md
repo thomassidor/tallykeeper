@@ -7,7 +7,7 @@ tallykeeper is analytics for Thomas's own websites (the sites sitekeeper hosts, 
 Thomas decided these on 2026-12-13:
 
 - **Privacy and GDPR come first.** When a feature and privacy conflict, privacy wins, and the feature goes or changes. [PRIVACY.md](PRIVACY.md) is the contract. Update it with any change to what is collected, and never add a column that identifies a person.
-- **Open source, AGPL-3.0.** The repo is private for now. Keep secrets and private details (addresses, tokens, the internals of his other repos) out of it, so it can go public later without rewriting history.
+- **Open source, AGPL-3.0.** The repo has been public since 2026-12-14. Keep secrets and private details (addresses, tokens, the internals of his other repos) out of it.
 - **Visitors** are counted with a daily salted hash: sha256(salt, site, IP, UA). Only today's salt is kept. There are no cookies and nothing is stored in the browser.
 - **v1 collects:**
   - page views (path, referrer host, UTM);
@@ -26,7 +26,7 @@ Thomas decided these on 2026-12-13:
 ## Identity and website
 
 - The identity is in [brand/BRAND.md](brand/BRAND.md): a tally mark, ink `#14213d`, lime `#c9f24d`, paper `#f4f1e8`, system type, and the line "Counts, not people." The dashboard's chrome uses it; chart series keep the dataviz palette.
-- `website/` is tallykeeper.thomassidor.com: static, no build, deployed from sitekeeper with `hostctl deploy tallykeeper.thomassidor.com --dir <tallykeeper>/website`. It loads only its own files and the tracker, so it fits a `'self'` CSP. While the repo is private, it links no source.
+- `website/` is tallykeeper.thomassidor.com: static, no build, deployed from sitekeeper with `hostctl deploy tallykeeper.thomassidor.com --dir <tallykeeper>/website`. It loads only its own files and the tracker, so it fits a `'self'` CSP. It links the source on GitHub.
 
 ## Not decided yet
 
