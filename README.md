@@ -59,7 +59,7 @@ Then add the snippet to every page:
 
 - `data-outbound` tracks clicks on links to other sites, and `data-downloads` tracks clicks on file links. Both store the link without its query string. Leave either attribute out to turn that tracking off.
 - `data-domain="example.com"` sets the site's domain. By default it is the page's host name without `www.`.
-- `data-api="https://…/_ek/e"` sends events somewhere other than next to the script.
+- `data-api="https://…/_ek/e"` sends events somewhere other than next to the script. The page must then be on the site's domain or a subdomain of it: eventkeeper refuses browser events whose `Origin` is another site, unless they arrive through that site's own `/_ek/` proxy.
 - On `localhost` nothing is sent, unless `data-debug` is set; that also logs each event to the console.
 
 ### Custom events
