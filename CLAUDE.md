@@ -25,7 +25,7 @@ Thomas decided these on 2026-12-13:
 
 ## Identity and website
 
-- The identity is in [brand/BRAND.md](brand/BRAND.md): a tally mark, ink `#14213d`, lime `#c9f24d`, paper `#f4f1e8`, system type, and the line "Counts, not people." The dashboard's chrome uses it; chart series keep the dataviz palette.
+- The identity is in [brand/BRAND.md](brand/BRAND.md): a tally mark, ink `#14213d`, lime `#c9f24d`, paper `#f4f1e8`, system type, and the line "You keep the tally. Your visitors keep their privacy." The dashboard's chrome uses it; chart series keep the dataviz palette.
 - `website/` is tallykeeper.thomassidor.com: static, no build, deployed from sitekeeper with `hostctl deploy tallykeeper.thomassidor.com --dir <tallykeeper>/website`. It loads only its own files and the tracker, so it fits a `'self'` CSP. It links the source on GitHub.
 
 ## Not decided yet

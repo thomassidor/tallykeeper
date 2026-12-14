@@ -83,10 +83,15 @@ Properties are a flat object of at most 10 strings, numbers or booleans, each va
 
 ### The dashboard
 
+- **Start page:** all sites at a glance for today, the last 7 days or the last 30 days. It shows the totals across sites, then one card per site (busiest first) with visitors, a line of visitors over the period, page views, bounce rate, goal completions, top page and top referrer. Above the cards, *Worth a look* lists what stands out:
+  - a **spike**: a day with at least 20 visitors and 3 times the period's median day, with the referrer that sent the most;
+  - a **new referrer**: one that sent at least 5 visitors in the period and none in the 30 days before (sites with no history are skipped);
+  - **not found**: a path that showed the not-found page (`data-404`) at least 3 times;
+  - **quiet**: a site with no events for 2 days, or with none at all yet.
 - **Periods:** today, the last 7, 30 or 90 days, the last 12 months, or a custom range. Changes are shown against the period of the same length before it.
 - **Visits:** a visit ends after 30 minutes without activity. A bounce is a visit with one page view and nothing else. Visit duration runs from the first event to the last, so the time spent on the last page isn't counted. A visit counts in the period it started in.
 - **Filters:** click any page, referrer, country, device, browser, OS or campaign to filter the whole dashboard by it. Filters stack, and each one is removed from the chips above the numbers. Referrer and UTM filters select whole visits, because a visit keeps its landing page's source on every event.
-- **Live:** the count next to the site's name is the visitors with an event in the last 5 minutes. It refreshes every 30 seconds.
+- **Live:** the count next to the site's name is the visitors with an event in the last 5 minutes. It refreshes every 30 seconds, on the start page too, where `/live` gives the counts for every site.
 - **Export:** *Export CSV* downloads what the dashboard shows, for the same period and filters, with up to 1,000 rows per list. It holds counts only.
 
 ### Goals
@@ -122,6 +127,7 @@ The code is laid out like this:
   - `ingest.js`: an event in; a row out, and its visit's row updated.
   - `visitor.js`: the daily hash.
   - `queries.js`: the dashboard numbers.
+  - `overview.js`: the start page, every site at once.
   - `server.js`: HTTP.
   - `dashboard/`: the pages.
 - `public/script.js`: the tracker.

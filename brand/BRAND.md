@@ -3,7 +3,9 @@
 ## The idea: a tally
 
 The mark is a tally of five: four strokes and one across. A tally counts things without saying
-anything about them, which is what tallykeeper does with visits. Line: **Counts, not people.**
+anything about them, which is what tallykeeper does with visits: the site's owner keeps the count,
+and the people behind it stay out of it. Line: **You keep the tally. Your visitors keep their
+privacy.**
 
 - `mark.svg`: the mark, a navy tile with paper strokes and a lime cross-stroke. Use it from 16 px up.
 - `mark-mono.svg`: one colour (`currentColor`), for print, stamps and places where the tile won't fit.

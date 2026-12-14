@@ -122,5 +122,11 @@ test('the live count is on the dashboard and at /live, for logged-in users', asy
     assert.deepStrictEqual(await live.json(), { visitors: 1 });
     const page = await (await fetch(`${t.base}/sites/example.com`, { headers: { Cookie: cookie } })).text();
     assert.match(page, /<b>1<\/b> visitor now/);
+    assert.strictEqual((await fetch(`${t.base}/live`, { redirect: 'manual' })).status, 303);
+    const all = await fetch(`${t.base}/live`, { headers: { Cookie: cookie } });
+    assert.deepStrictEqual(await all.json(), { visitors: 1, sites: { 'example.com': 1 } });
+    const start = await (await fetch(`${t.base}/?period=today`, { headers: { Cookie: cookie } })).text();
+    assert.match(start, /<b>1<\/b> visitor on your sites now/);
+    assert.match(start, /data-live-site="example\.com"/);
   } finally { await t.close(); }
 });

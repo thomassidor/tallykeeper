@@ -5,20 +5,29 @@ document.addEventListener('DOMContentLoaded', function () {
     el.style.width = Math.max(0, Math.min(100, Number(el.dataset.w))) + '%';
   });
 
-  // The live visitor count refreshes every 30 seconds while the page is shown.
+  // The live visitor counts refresh every 30 seconds while the page is shown.
+  // On the start page /live also carries one count per site card.
   var live = document.querySelector('[data-live]');
-  function setLive(n) {
-    live.querySelector('b').textContent = n.toLocaleString('en-US');
-    live.lastChild.textContent = n === 1 ? ' visitor now' : ' visitors now';
-    live.classList.toggle('zero', n === 0);
+  function setLive(el, n) {
+    el.querySelector('b').textContent = n.toLocaleString('en-US');
+    if (el.dataset.live) {
+      el.lastChild.textContent = n === 1 ? (el.dataset.one || ' visitor now') : (el.dataset.many || ' visitors now');
+    }
+    el.classList.toggle('zero', n === 0);
   }
   if (live) {
-    setLive(Number(live.querySelector('b').textContent));
     setInterval(function () {
       if (document.hidden) return;
       fetch(live.dataset.live, { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (j) setLive(j.visitors); })
+        .then(function (j) {
+          if (!j) return;
+          setLive(live, j.visitors);
+          document.querySelectorAll('[data-live-site]').forEach(function (el) {
+            var n = j.sites && j.sites[el.dataset.liveSite];
+            if (typeof n === 'number') setLive(el, n);
+          });
+        })
         .catch(function () {});
     }, 30000);
   }
