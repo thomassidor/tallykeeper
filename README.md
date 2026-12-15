@@ -127,6 +127,17 @@ bin/tallykeeper serve --demo          # adds a test page at /_tk/demo that track
 | `sdk/` | The app client |
 | `website/` | tallykeeper.thomassidor.com, static with no build step |
 
+## Related projects
+
+By the same maker, and made to work together.
+
+<table>
+<tr>
+<td width="96"><a href="https://sitekeeper.thomassidor.com/"><img src="docs/related/sitekeeper.svg" width="80" alt="sitekeeper"></a></td>
+<td><a href="https://sitekeeper.thomassidor.com/"><b>sitekeeper</b></a>: Hosting you can rebuild from git: DNS zones as YAML, one hardened Hetzner server running Caddy, and static sites deployed in atomic releases, all through one command, hostctl.<br><i>sitekeeper runs tallykeeper as one of its apps and adds it to any site with analytics: true.</i></td>
+</tr>
+</table>
+
 ## License
 
 [AGPL-3.0](LICENSE). Country data is DB-IP Lite, under CC BY 4.0.
