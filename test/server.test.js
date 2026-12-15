@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createServer, clientIp } = require('../lib/server');
+const { createServer, clientIp, rateKey } = require('../lib/server');
 const auth = require('../lib/auth');
 const { freshDb, FIREFOX } = require('./helpers');
 
@@ -249,4 +249,54 @@ test('annotations: added by an annotate token or in settings, and drawn on the c
     assert.strictEqual((await d.post(`/sites/example.com/annotations/${id}/delete`, {})).status, 303);
     assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM annotations').get().n, 2);
   } finally { await t.close(); }
+});
+
+test('rate limits count an IPv6 address by its /64', () => {
+  assert.strictEqual(rateKey('203.0.113.7'), '203.0.113.7');
+  assert.strictEqual(rateKey('::ffff:203.0.113.7'), '203.0.113.7');
+  assert.strictEqual(rateKey('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64');
+  assert.strictEqual(rateKey('2001:DB8:1:2:bbbb:cccc:dddd:eeee'), '2001:db8:1:2::/64');
+  assert.strictEqual(rateKey('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.strictEqual(rateKey('::1'), '0:0:0:0::/64');
+  assert.strictEqual(rateKey('fe80::1%eth0'), 'fe80:0:0:0::/64');
+});
+
+test('login tries are limited per /64 and across all addresses', async () => {
+  const t = await start({ trustProxy: 'all', loginsPerMinute: 15 });
+  const login = (ip) => fetch(`${t.base}/login`, {
+    method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: t.base, 'X-Forwarded-For': ip },
+    body: 'username=admin&password=wrong+password+here',
+  }).then((r) => r.status);
+  try {
+    const one64 = [];
+    for (let i = 1; i <= 11; i++) one64.push(await login(`2001:db8:1:2::${i.toString(16)}`));
+    assert.deepStrictEqual(one64, [...Array(10).fill(401), 429], 'rotating within a /64 does not help');
+    const spread = [];
+    for (let i = 1; i <= 6; i++) spread.push(await login(`2001:db8:9:${i.toString(16)}::1`));
+    assert.deepStrictEqual(spread, [401, 401, 401, 401, 401, 429], 'the limit across all addresses holds');
+  } finally {
+    await t.close();
+  }
+});
+
+test('the dashboard sends HSTS over HTTPS only, and a malformed site URL is not found', async () => {
+  const t = await start();
+  try {
+    const cookie = await loginCookie(t.base);
+    const res = await fetch(`${t.base}/sites/%E0`, { headers: { Cookie: cookie } });
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(res.headers.get('strict-transport-security'), null, 'not with insecure cookies (plain HTTP)');
+  } finally {
+    await t.close();
+  }
+  const s = await start({ secureCookies: true });
+  try {
+    const login = await fetch(`${s.base}/login`);
+    assert.strictEqual(login.headers.get('strict-transport-security'), 'max-age=31536000');
+    const script = await fetch(`${s.base}/_tk/script.js`);
+    assert.strictEqual(script.headers.get('strict-transport-security'), null, 'never through a site\'s /_tk/ proxy');
+  } finally {
+    await s.close();
+  }
 });
