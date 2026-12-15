@@ -101,7 +101,7 @@ bin/tallykeeper serve                # dashboard at http://127.0.0.1:4322
 | | |
 |---|---|
 | [Tracking a site](docs/tracking.md) | The proxy, the snippet's options, custom events, path rules |
-| [The dashboard](docs/dashboard.md) | What the numbers mean; filters, goals, funnels, annotations, export |
+| [The dashboard](docs/dashboard.md) | What the numbers mean; filters, goals, funnels, annotations, export, share links |
 | [The API](docs/api.md) | Sending events from apps, and reading stats with a token |
 | [Configuration](docs/configuration.md) | Commands, environment variables, reverse proxies, backups |
 | [Privacy](PRIVACY.md) | What is stored and why, the visitor hash, GDPR, text for a privacy notice |
