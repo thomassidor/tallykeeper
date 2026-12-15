@@ -30,7 +30,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens or share links, so back these up rather than the live file. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
-| `TK_ALERT_WEBHOOK` | | Turns on [alerts](#alerts): the URL they are posted to. |
+| `TK_ALERT_WEBHOOK` | | Turns on [alerts](#alerts): the URL they are posted to. `{text}` in it takes the message instead. |
 | `TK_ALERT_FORMAT` | | `json` (default) or `text`. |
 | `TK_DASHBOARD_URL` | | The dashboard's public address, such as `https://stats.example.com`, so alerts can link to it. |
 
@@ -62,6 +62,12 @@ The JSON body has `text` and `content`, which Slack, Mattermost, Google Chat and
 
 ```sh
 TK_ALERT_WEBHOOK=https://ntfy.sh/my-secret-topic TK_ALERT_FORMAT=text
+```
+
+For a webhook that reads only its URL, put `{text}` in it: tallykeeper puts the message there, URL-encoded and cut to 500 characters, and sends a GET instead. With [Homey](https://support.homey.app/hc/en-us/articles/18292876827548), whose ID is under *More → Settings → General*, a Flow that starts with *Event received* `tallykeeper` gets the message as its tag:
+
+```sh
+TK_ALERT_WEBHOOK=https://webhook.homey.app/<homey-id>/tallykeeper?tag={text}
 ```
 
 Run `tallykeeper alerts test` to check the webhook.

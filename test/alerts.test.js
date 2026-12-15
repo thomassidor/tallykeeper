@@ -85,3 +85,17 @@ test('the text format, and several alerts in one message', () => {
   const long = Array.from({ length: 200 }, (_, i) => ({ ...two[0], site: `s${i}.test` }));
   assert.ok(alerts.body(long, 'text').data.length <= 1900);
 });
+
+test('{text} in the URL gets the message, by GET, for webhooks like Homey\'s', async () => {
+  const h = hook();
+  const one = [{ site: 'a.test', kind: 'quiet', title: 'Quiet', text: 'No events for 3 days & more?', url: null }];
+  await alerts.post('https://webhook.homey.app/abc/tallykeeper?tag={text}', one, { fetchImpl: h.fetchImpl });
+  assert.strictEqual(h.calls[0].method, 'GET');
+  assert.strictEqual(h.calls[0].body, undefined);
+  const u = new URL(h.calls[0].url);
+  assert.strictEqual(u.pathname, '/abc/tallykeeper');
+  assert.strictEqual(u.searchParams.get('tag'), 'a.test: Quiet. No events for 3 days & more?');
+  const many = Array.from({ length: 50 }, (_, i) => ({ ...one[0], site: `s${i}.test` }));
+  await alerts.post('https://x.test/?tag={text}', many, { fetchImpl: h.fetchImpl });
+  assert.ok(new URL(h.calls[1].url).searchParams.get('tag').length <= 500);
+});
