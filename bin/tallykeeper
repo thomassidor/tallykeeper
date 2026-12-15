@@ -74,11 +74,14 @@ const USAGE = `usage: tallykeeper <command>
                                            API tokens: read the stats API, or add annotations
   geoip fetch                              download the DB-IP Lite country database
   backup <file>                            write a consistent copy of the database
+  alerts test | alerts check               send a test alert, or check for alerts now
   salt rotate | prune                      run the privacy jobs now (serve runs them itself)
 
 Every option can also be set in the environment: TK_HOST, TK_PORT, TK_DATA,
 TK_TRUST_PROXY, TK_TZ, TK_GEOIP, TK_GEOIP_UPDATE=1, TK_BACKUPS, TK_INSECURE_COOKIES=1,
 TK_REFERRER_BLOCKLIST=spam.example,...
+TK_ALERT_WEBHOOK=https://... sends what "Worth a look" finds to a webhook, checked
+hourly (TK_ALERT_FORMAT=json|text; TK_DASHBOARD_URL adds links).
 --geoip-update downloads a new country database into the data directory when
 the one in use is more than a month old (checked daily). --backups N writes a
 copy to <data>/backups each day and keeps the newest N. Copies hold no salt
@@ -86,6 +89,16 @@ and no logins.
 For deployments: TK_SITES=a.com,b.org adds missing sites at start (never
 removes any); TK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
 TK_ADMIN_USERNAME (default admin).`;
+
+// Alerts are on when TK_ALERT_WEBHOOK is set.
+function alertSettings(tz) {
+  const url = env.TK_ALERT_WEBHOOK;
+  if (!url) return null;
+  if (!/^https?:\/\//.test(url)) throw new Error('TK_ALERT_WEBHOOK must be an http(s) URL');
+  const format = env.TK_ALERT_FORMAT || 'json';
+  if (!['json', 'text'].includes(format)) throw new Error('TK_ALERT_FORMAT must be json or text');
+  return { url, format, tz, baseUrl: env.TK_DASHBOARD_URL || '' };
+}
 
 async function main() {
   const [cmd, sub, arg] = args;
@@ -122,6 +135,8 @@ async function main() {
     schedule(db);
     const keepBackups = Number(opts.backups || env.TK_BACKUPS || 0);
     if (keepBackups > 0) require('../lib/backup').schedule(db, path.join(dataDir, 'backups'), keepBackups);
+    const alertOpts = alertSettings(tz);
+    if (alertOpts) require('../lib/alerts').schedule(db, alertOpts);
     const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
     server.listen(port, host, () => {
       console.log(`tallykeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
@@ -184,6 +199,21 @@ async function main() {
       return;
     }
     if (sub === 'remove' && arg) { tokens.removeToken(db, arg); console.log(`Removed token ${arg}.`); return; }
+  }
+
+  if (cmd === 'alerts' && (sub === 'test' || sub === 'check')) {
+    const alertOpts = alertSettings(opts.tz || env.TK_TZ || 'Europe/Copenhagen');
+    if (!alertOpts) throw new Error('set TK_ALERT_WEBHOOK first');
+    const alerts = require('../lib/alerts');
+    if (sub === 'test') {
+      await alerts.post(alertOpts.url, [{ site: 'tallykeeper', kind: 'test', title: 'Test',
+        text: 'Alerts reach this webhook.', url: alertOpts.baseUrl || null }], alertOpts);
+      console.log('Sent a test alert.');
+      return;
+    }
+    const sent = await alerts.check(openDb(), alertOpts);
+    console.log(sent.length ? sent.map((a) => `Sent: ${a.site}: ${a.title}. ${a.text}`).join('\n') : 'Nothing new to send.');
+    return;
   }
 
   if (cmd === 'geoip' && sub === 'fetch') {

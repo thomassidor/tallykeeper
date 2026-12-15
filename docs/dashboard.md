@@ -13,6 +13,8 @@ Above the cards, *Worth a look* lists what stands out:
 - **Not found:** a path that showed the not-found page (`data-404`) at least 3 times.
 - **Quiet:** a site with no events for 2 days, or none yet.
 
+These can also be sent to a webhook as they happen: see [alerts](configuration.md#alerts).
+
 ## A site's page
 
 **Periods.** Today, the last 7, 30 or 90 days, the last 12 months, or a custom range. Each number is compared with the period of the same length before it.
