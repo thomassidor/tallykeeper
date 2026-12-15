@@ -60,6 +60,17 @@ curl -H "Authorization: Bearer tkt_…" \
 
 A share link shows one site's dashboard to anyone who has it, without a login: for a client, a colleague or a public stats page. It has the same periods and filters but is read-only, with no settings, no CSV export and no live count. Make one in a site's settings. The link is shown once, because only a hash of it is stored; revoke it there to stop it working. Shared pages ask search engines not to index them.
 
+## Live feeds
+
+A live feed is a secret URL that answers how many visitors are on one site now, for a widget, a status board or a smart-home tile such as Homey. Make one in a site's settings; like a share link it is shown once and can be revoked there.
+
+```
+GET /live/tkl_…
+{ "site": "example.com", "visitors": 3, "window": 300, "at": "2026-12-15T12:00:00.000Z" }
+```
+
+`visitors` counts those with an event in the last `window` seconds. The URL is the only key, so it tells nothing but the domain and that count. It answers any origin, so a web page can fetch it, and it is rate-limited per IP address.
+
 ## Speed
 
 Long periods read daily rollups: each finished UTC day's totals and lists, counted once. They're exact, because a visitor hash lasts only one UTC day. A background job builds them, a month per site at a time. Filtered views read the events directly.

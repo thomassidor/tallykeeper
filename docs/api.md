@@ -7,6 +7,7 @@
 | `GET /api/v1/sites` | Widgets and scripts | Read token |
 | `GET /api/v1/stats` | Widgets and scripts | Read token |
 | `POST /api/v1/annotations` | Deploy scripts | Annotate token |
+| `GET /live/tkl_…` | Live-count widgets | The secret URL ([live feeds](dashboard.md#live-feeds)) |
 | `GET /healthz` | Health checks | None; returns `ok` |
 
 ## Send events from the tracker

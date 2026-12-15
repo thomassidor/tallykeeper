@@ -335,6 +335,37 @@ test('share links show one site read-only, without a login, until revoked', asyn
   } finally { await t.close(); }
 });
 
+test('a live feed answers one site\'s live count as JSON, until revoked', async () => {
+  const t = await start();
+  try {
+    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }) });
+    const d = await dashboard(t);
+    const made = await d.post('/sites/example.com/feeds', { name: 'Homey' });
+    assert.strictEqual(made.status, 200);
+    const token = (await made.text()).match(/http:\/\/[^<\s]+\/live\/(tkl_[A-Za-z0-9_-]+)/)[1];
+    const settings = await (await d.get('/sites/example.com/settings')).text();
+    assert.ok(!settings.includes(token), 'shown once');
+    assert.match(settings, /<td>Homey<\/td>/);
+
+    const res = await fetch(`${t.base}/live/${token}`);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('access-control-allow-origin'), '*');
+    assert.strictEqual(res.headers.get('cache-control'), 'no-store');
+    const body = await res.json();
+    assert.deepStrictEqual([body.site, body.visitors, body.window], ['example.com', 1, 300]);
+
+    assert.strictEqual((await fetch(`${t.base}/live/${token}`, { method: 'POST' })).status, 405);
+    assert.strictEqual((await fetch(`${t.base}/share/${token}`)).status, 404, 'a feed is not a share link');
+    const share = (await (await d.post('/sites/example.com/shares', { name: 'Client' })).text()).match(/\/share\/(tks_[A-Za-z0-9_-]+)/)[1];
+    assert.strictEqual((await fetch(`${t.base}/live/${share}`)).status, 404, 'nor a share link a feed');
+
+    const id = t.db.prepare("SELECT id FROM share_links WHERE kind = 'live'").get().id;
+    assert.strictEqual((await d.post(`/sites/example.com/feeds/${id}/delete`, {})).status, 303);
+    assert.strictEqual((await fetch(`${t.base}/live/${token}`)).status, 404);
+  } finally { await t.close(); }
+});
+
 test('alerts are set, tested and turned off under Settings', async () => {
   const hooked = [];
   const hookServer = require('node:http').createServer((q, r) => { hooked.push(q.url); r.end(); });
