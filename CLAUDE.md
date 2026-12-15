@@ -19,7 +19,7 @@ tallykeeper is self-hosted, privacy- and GDPR-first web analytics for Thomas's o
 - **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. CommonJS, tested with `node --test`. Keep dependencies minimal; `maxmind` is the only one.
 - **Deployment:** a public Docker image on GHCR (`ghcr.io/thomassidor/tallykeeper`), built from `v*` tags and configured by env, so it works where no command can be run in the container.
 - **Ingest:** a same-origin proxy: each site proxies `/_tk/*` to tallykeeper.
-- **Dashboard:** server-rendered, with a single admin login. The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
+- **Dashboard:** server-rendered, with a single admin login (password or passkey). The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 - **Names:** the short form is `tk` (`/_tk/`, `TK_*`, `tk_` keys, `data-tk-*`, `tallykeeper()`). There are no aliases for the project's old name; only the database file move in `lib/db.js` and `lib/migrations/005-tk-keys.sql` mention it.
 - **Docs:** README.md is the landing page; details live in `docs/`. Keep them current, short and plain, describing how things are now, not how they got there.
 
@@ -28,13 +28,13 @@ tallykeeper is self-hosted, privacy- and GDPR-first web analytics for Thomas's o
 - The identity is in [brand/BRAND.md](brand/BRAND.md): a tally mark, ink `#14213d`, lime `#c9f24d`, paper `#f4f1e8`, system type, and the line "You keep the tally. Your visitors keep their privacy." The dashboard's chrome uses it; chart series keep the dataviz palette.
 - `website/` is tallykeeper.thomassidor.com: static, no build. It loads only its own files and the tracker, so it fits a `'self'` CSP. It links the source on GitHub.
 
-## Not decided yet
+## Decided
 
-Ask Thomas before settling any of these:
-- passkey login;
-- shared read-only dashboard links;
-- publishing `sdk/` to npm, and which apps use it first;
-- moving barleybay.net off Aptabase.
+- **Passkeys** sit next to the password, which stays as a fallback.
+- **Share links** show one site's dashboard read-only, with no export, live count or settings.
+- **Alerts** go to a webhook only (no SMTP).
+- **The SDK** is published to npm as `tallykeeper`.
+- **barleybay.net** moves off Aptabase to tallykeeper.
 
 ## Local development
 
