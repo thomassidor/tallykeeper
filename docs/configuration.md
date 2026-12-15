@@ -27,7 +27,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
-| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins or tokens, so back these up rather than the live file. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens or share links, so back these up rather than the live file. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
 | `TK_ALERT_WEBHOOK` | | Turns on [alerts](#alerts): the URL they are posted to. |
@@ -41,6 +41,12 @@ For deployments that can't run commands in the container:
 | `TK_SITES` | Comma-separated domains. Missing ones are added at start. None are ever removed; delete sites in the dashboard. |
 | `TK_ADMIN_PASSWORD_HASH` | The dashboard login, from `tallykeeper admin hash-password`. It's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
 | `TK_ADMIN_USERNAME` | The login's name. Default `admin`. |
+
+## Passkeys
+
+Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` and `TK_ADMIN_PASSWORD_HASH` change it without touching passkeys.
+
+Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Logins with a passkey count towards the same limits as passwords.
 
 ## Behind a reverse proxy
 

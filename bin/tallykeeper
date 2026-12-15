@@ -84,8 +84,8 @@ TK_ALERT_WEBHOOK=https://... sends what "Worth a look" finds to a webhook, check
 hourly (TK_ALERT_FORMAT=json|text; TK_DASHBOARD_URL adds links).
 --geoip-update downloads a new country database into the data directory when
 the one in use is more than a month old (checked daily). --backups N writes a
-copy to <data>/backups each day and keeps the newest N. Copies hold no salt
-and no logins.
+copy to <data>/backups each day and keeps the newest N. Copies hold no salt,
+logins, tokens or share links.
 For deployments: TK_SITES=a.com,b.org adds missing sites at start (never
 removes any); TK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
 TK_ADMIN_USERNAME (default admin).`;

@@ -219,3 +219,6 @@ td { padding: 4px 0; border-top: 1px solid var(--grid); vertical-align: top; }
 .list a.name:hover { text-decoration: underline; }
 .list details summary { cursor: pointer; }
 table.props td { border: 0; padding: 2px 0 2px 16px; color: var(--ink-2); }
+button.secondary { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--border); }
+.login .passkey { margin-top: 12px; display: grid; }
+.login .passkey[hidden] { display: none; }

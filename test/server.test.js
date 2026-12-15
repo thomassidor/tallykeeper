@@ -300,3 +300,37 @@ test('the dashboard sends HSTS over HTTPS only, and a malformed site URL is not 
     await s.close();
   }
 });
+
+test('share links show one site read-only, without a login, until revoked', async () => {
+  const t = await start();
+  try {
+    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello', r: 'https://news.example/x' }) });
+    const d = await dashboard(t);
+    const made = await d.post('/sites/example.com/shares', { name: 'Client' });
+    assert.strictEqual(made.status, 200);
+    const link = (await made.text()).match(/http:\/\/[^<\s]+\/share\/(tks_[A-Za-z0-9_-]+)/);
+    assert.ok(link, 'the new link is shown with the dashboard origin');
+    const token = link[1];
+    assert.ok(!(await (await d.get('/sites/example.com/settings')).text()).includes(token), 'shown once');
+
+    const res = await fetch(`${t.base}/share/${token}?period=7d`);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
+    const body = await res.text();
+    assert.match(body, /<h1>example\.com<\/h1>/);
+    assert.match(body, /\/hello/);
+    assert.ok(body.includes(`href="/share/${token}?period=7d&amp;f.referrer=news.example"`), 'filters stay on the share link');
+    for (const hidden of ['export.csv', '/settings', 'data-live', 'Log out', 'href="/"']) assert.ok(!body.includes(hidden), `no ${hidden}`);
+
+    assert.strictEqual((await fetch(`${t.base}/share/${token}`, { method: 'POST' })).status, 405);
+    assert.strictEqual((await fetch(`${t.base}/share/${token}/../../sites/example.com`, { redirect: 'manual' })).status, 303, 'the dashboard still needs a login');
+    assert.strictEqual((await fetch(`${t.base}/share/tks_${'x'.repeat(43)}`)).status, 404);
+
+    const id = t.db.prepare('SELECT id FROM share_links').get().id;
+    assert.ok(t.db.prepare('SELECT last_used_at FROM share_links').get().last_used_at);
+    assert.strictEqual((await d.post(`/sites/example.com/shares/${id}/delete`, {})).status, 303);
+    assert.strictEqual((await fetch(`${t.base}/share/${token}`)).status, 404);
+  } finally { await t.close(); }
+});
