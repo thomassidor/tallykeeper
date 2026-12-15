@@ -48,7 +48,7 @@ Each site forwards `/_tk/*` to tallykeeper. The tracker sends the page's path an
 
 ### With Docker
 
-The image is `ghcr.io/thomassidor/tallykeeper:<version>`, built from each version tag. Start from [compose.example.yaml](compose.example.yaml):
+The image is `ghcr.io/thomassidor/tallykeeper:<version>`, built from each version tag for amd64 and arm64. Start from [compose.example.yaml](compose.example.yaml):
 
 ```sh
 # make a hash of the dashboard password
