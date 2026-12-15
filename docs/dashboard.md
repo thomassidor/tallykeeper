@@ -62,14 +62,17 @@ A share link shows one site's dashboard to anyone who has it, without a login: f
 
 ## Live feeds
 
-A live feed is a secret URL that answers how many visitors are on one site now, for a widget, a status board or a smart-home tile such as Homey. Make one in a site's settings; like a share link it is shown once and can be revoked there.
+A live feed is a secret URL that answers how many visitors are on your sites now, for a widget, a status board or a smart-home tile such as Homey. Make one for a single site in that site's settings, or one for all sites under *Settings*. Like a share link it is shown once and can be revoked where it was made.
 
 ```
-GET /live/tkl_…
+GET /live/tkl_…   (one site)
 { "site": "example.com", "visitors": 3, "window": 300, "at": "2026-12-15T12:00:00.000Z" }
+
+GET /live/tkl_…   (all sites)
+{ "visitors": 5, "sites": { "example.com": 3, "blog.example": 2 }, "window": 300, "at": "2026-12-15T12:00:00.000Z" }
 ```
 
-`visitors` counts those with an event in the last `window` seconds. The URL is the only key, so it tells nothing but the domain and that count. It answers any origin, so a web page can fetch it, and it is rate-limited per IP address.
+`visitors` counts those with an event in the last `window` seconds. The URL is the only key, so it tells nothing but domains and counts. It answers any origin, so a web page can fetch it, and it is rate-limited per IP address.
 
 ## Speed
 

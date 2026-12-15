@@ -366,6 +366,29 @@ test('a live feed answers one site\'s live count as JSON, until revoked', async 
   } finally { await t.close(); }
 });
 
+test('a live feed of all sites answers every site\'s count and the total', async () => {
+  const t = await start();
+  try {
+    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }) });
+    const d = await dashboard(t);
+    const made = await d.post('/settings/feeds', { name: 'Homey' });
+    assert.strictEqual(made.status, 200);
+    const token = (await made.text()).match(/http:\/\/[^<\s]+\/live\/(tkl_[A-Za-z0-9_-]+)/)[1];
+    assert.match(await (await d.get('/settings')).text(), /<td>Homey<\/td>/);
+    assert.ok(!(await (await d.get('/sites/example.com/settings')).text()).includes('<td>Homey</td>'), 'not listed as one site\'s feed');
+
+    const body = await (await fetch(`${t.base}/live/${token}`)).json();
+    assert.deepStrictEqual([body.visitors, body.sites, body.window], [1, { 'example.com': 1 }, 300]);
+
+    const id = t.db.prepare("SELECT id FROM share_links WHERE kind = 'live'").get().id;
+    assert.strictEqual((await d.post(`/sites/example.com/feeds/${id}/delete`, {})).status, 303);
+    assert.strictEqual((await fetch(`${t.base}/live/${token}`)).status, 200, 'a site\'s settings can\'t revoke it');
+    assert.strictEqual((await d.post(`/settings/feeds/${id}/delete`, {})).status, 303);
+    assert.strictEqual((await fetch(`${t.base}/live/${token}`)).status, 404);
+  } finally { await t.close(); }
+});
+
 test('alerts are set, tested and turned off under Settings', async () => {
   const hooked = [];
   const hookServer = require('node:http').createServer((q, r) => { hooked.push(q.url); r.end(); });
