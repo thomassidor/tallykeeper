@@ -7,7 +7,7 @@
 | Command | What it does |
 |---|---|
 | `serve` | Runs the server: dashboard, tracker and API. |
-| `admin set-password` | Sets the dashboard login (12+ characters). |
+| `admin set-password` | Sets the dashboard login (12+ characters). Logins are limited to 10 tries per address (an IPv6 /64) in 15 minutes, and 30 a minute in all. |
 | `admin hash-password` | Prints a hash for `TK_ADMIN_PASSWORD_HASH`. |
 | `site add <domain>`, `site list`, `site remove <domain>` | Manages sites. Removing one deletes its events. |
 | `token add <name> [--scope read\|annotate]`, `token list`, `token remove <id>` | Manages API tokens. |
@@ -27,7 +27,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
 | `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins or tokens, so back these up rather than the live file. |
-| `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. |
+| `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
 
 For deployments that can't run commands in the container:
