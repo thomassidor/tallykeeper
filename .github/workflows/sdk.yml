@@ -1,0 +1,25 @@
+# Publishes sdk/ to npm as `tallykeeper` when an sdk-v* tag (sdk-v0.1.0) is
+# pushed. The tag must match sdk/package.json's version. npm trusted
+# publishing (OIDC) needs no token; the package's npm settings must list this
+# repository and workflow as a trusted publisher.
+name: sdk
+on:
+  push:
+    tags: ['sdk-v*']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci && npm test
+      - name: The tag matches the package version
+        run: test "sdk-v$(node -p "require('./sdk/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm publish --provenance --access public
+        working-directory: sdk
