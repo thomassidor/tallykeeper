@@ -29,6 +29,16 @@ code, pre { font-family: var(--mono); }
 .kicker::before { content: "//// "; color: var(--lime); letter-spacing: -0.05em; -webkit-text-stroke: 0.4px var(--ink); }
 h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); max-width: 22ch; margin-bottom: 28px; }
 
+/* The bar back to the maker's site, at the top of each of their sites: a deeper ink above the nav */
+.ts-bar { background: #0d1730; color: rgba(244, 241, 232, 0.62); border-bottom: 1px solid rgba(244, 241, 232, 0.1); font: 13px/1 var(--sans); }
+.ts-bar a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 0; color: inherit; text-decoration: none; }
+.ts-bar em { font-style: normal; }
+.ts-bar strong { color: var(--paper); font-weight: 600; }
+.ts-bar span { transition: transform 0.15s ease; }
+.ts-bar a:hover strong { color: var(--lime); }
+.ts-bar a:hover span { transform: translateX(-2px); }
+@media (prefers-reduced-motion: reduce) { .ts-bar span { transition: none; } }
+
 /* Nav */
 .nav { background: var(--ink); color: var(--paper); }
 .nav-in { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 64px; }
