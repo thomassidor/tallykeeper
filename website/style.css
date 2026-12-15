@@ -125,6 +125,27 @@ section.how, section.keeps, section.gets, section.run { padding: clamp(64px, 9vw
 .foot-brand img { border-radius: 7px; }
 .foot a { color: var(--paper); text-underline-offset: 3px; }
 
+/* Works well with: each card in the look of the project it points to (sitekeeper: paper, rust, a terminal) */
+section.related { padding: clamp(64px, 9vw, 110px) 0 0; }
+.rel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 560px)); gap: 20px; }
+.rel { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; text-decoration: none; color: var(--rel-text); background: var(--rel-bg); border: 1px solid var(--rel-line); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 14px 34px -18px rgba(10, 16, 32, 0.4); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.rel:hover { transform: translateY(-3px); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 22px 42px -20px rgba(10, 16, 32, 0.5); }
+.rel:focus-visible { outline: 3px solid var(--rel-accent); outline-offset: 3px; }
+.rel-art { overflow: hidden; display: grid; padding: 34px 24px 0; }
+.rel-body { display: flex; flex-direction: column; flex: 1; padding: 22px 24px 24px; }
+.rel-body p { margin: 0 0 10px; font-size: 0.93rem; line-height: 1.5; color: var(--rel-muted); }
+.rel-body .rel-name { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; color: var(--rel-text); }
+.rel-name img { border-radius: 7px; }
+.rel-body .rel-why { color: var(--rel-text); padding-left: 12px; border-left: 3px solid var(--rel-accent); }
+.rel-go { margin-top: auto; align-self: flex-start; padding: 10px 18px; border-radius: var(--rel-radius); font-weight: 600; font-size: 0.93rem; background: var(--rel-accent); color: var(--rel-on-accent); }
+.rel-go::after { content: " →"; }
+.rel-sk { --rel-bg: linear-gradient(180deg, #efe7d7, #f7f2e8 60%); --rel-text: #1d2a26; --rel-muted: #5b625c; --rel-line: #ddd2bd; --rel-accent: #b5532f; --rel-on-accent: #fffaf2; --rel-radius: 8px; }
+.rel-term { width: 100%; padding: 18px 20px; border-radius: 10px 10px 0 0; background: #1d2a26; color: #e9e4d6; font: 0.8rem/1.75 var(--mono); white-space: pre; overflow: hidden; box-shadow: 0 -10px 30px -14px rgba(29, 42, 38, 0.55); }
+.rel-term .p { color: #e2885f; }
+.rel-term .ok { color: #8fcf9a; }
+@media (prefers-reduced-motion: reduce) { .rel, .rel:hover { transition: none; transform: none; } }
+@media (max-width: 560px) { .rel-grid { grid-template-columns: minmax(0, 1fr); } .rel-term { font-size: 0.72rem; } }
+
 @media (max-width: 900px) {
   .two, .ledger { grid-template-columns: minmax(0, 1fr); }
   .col + .col { border-left: 0; border-top: 2px solid var(--ink); }
