@@ -1,9 +1,41 @@
 {
-  "name": "tallykeeper-client",
+  "name": "tallykeeper",
   "version": "0.1.0",
-  "description": "Send events from apps and servers to tallykeeper, the privacy-first analytics.",
+  "description": "Send events from apps and servers to tallykeeper, the self-hosted, privacy-first web analytics.",
   "license": "AGPL-3.0-only",
   "main": "tallykeeper-client.js",
-  "files": ["tallykeeper-client.js", "README.md"],
-  "engines": { "node": ">=16" }
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./tallykeeper-client.js"
+    }
+  },
+  "browser": {
+    "http": false,
+    "https": false
+  },
+  "files": [
+    "tallykeeper-client.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "keywords": [
+    "analytics",
+    "privacy",
+    "gdpr",
+    "events",
+    "self-hosted",
+    "tallykeeper"
+  ],
+  "homepage": "https://tallykeeper.thomassidor.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomassidor/tallykeeper.git",
+    "directory": "sdk"
+  },
+  "bugs": "https://github.com/thomassidor/tallykeeper/issues"
 }

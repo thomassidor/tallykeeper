@@ -1,9 +1,13 @@
-# tallykeeper-client
+# tallykeeper
 
-Sends events from an app or a server to [tallykeeper](../README.md). It's one file with no dependencies, works in Node 16+ and browsers, and never throws into your app.
+Sends events from an app or a server to [tallykeeper](https://github.com/thomassidor/tallykeeper), self-hosted web analytics that puts privacy first. It's one file with no dependencies, works in Node 16+ and browsers, and never throws into your app.
+
+```sh
+npm install tallykeeper
+```
 
 ```js
-const { createClient } = require('tallykeeper-client');
+const { createClient } = require('tallykeeper');   // or: import { createClient } from 'tallykeeper'
 
 const tk = createClient({
   endpoint: 'https://stats.example.com',   // where tallykeeper runs
@@ -21,6 +25,6 @@ await tk.flush();                          // before shutting down
 - `enabled: false` turns sending off, for example in development or when a user has opted out.
 - Props are a flat object of at most 10 strings, numbers or booleans. Strings can be up to 100 characters. **Don't put personal data in names or props.**
 
-**What tallykeeper sees.** tallykeeper counts unique users per day from the IP address and user agent of the request, hashed with a salt that is deleted daily ([PRIVACY.md](../PRIVACY.md)). Nothing identifying is stored. App events get no browser, OS or device buckets; send what you need, such as `app_version` or `platform`, as props.
+**What tallykeeper sees.** tallykeeper counts unique users per day from the IP address and user agent of the request, hashed with a salt that is deleted daily ([PRIVACY.md](https://github.com/thomassidor/tallykeeper/blob/main/PRIVACY.md)). Nothing identifying is stored. App events get no browser, OS or device buckets; send what you need, such as `app_version` or `platform`, as props.
 
 **The site key.** The site key only lets someone send events for that site, so it's no worse than the public tracker. Still, don't publish it where you don't have to.
