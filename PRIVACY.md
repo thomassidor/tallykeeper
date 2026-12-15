@@ -94,7 +94,7 @@ Check how your own country's authority reads it. If a site wants to be strictly 
 - The visitor hash is pseudonymous data for as long as the day's salt exists, so it should be treated as personal data until the salt is deleted.
 - The IP address is processed for an instant to make the hash and look up the country, and then dropped.
 - The lawful basis is legitimate interest under Art. 6(1)(f): knowing how one's own site is used, done with this level of data minimisation.
-- There is no profiling, nothing is shared with third parties, and nothing leaves the server. tallykeeper is self-hosted, for example in the EU.
+- There is no profiling, nothing is shared with third parties, and nothing about visitors leaves the server. tallykeeper is self-hosted, for example in the EU. If alerts are turned on (`TK_ALERT_WEBHOOK`), the webhook is sent what the start page's *Worth a look* shows: counts, referrer hosts and paths, nothing about a visitor.
 - **Requests from visitors.** tallykeeper can't tell which events belong to a person, and keeps no way to find out once the day's salt is deleted. Requests to see or delete one's data can therefore be answered under Art. 11.
 
 ## Retention
