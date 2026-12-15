@@ -27,12 +27,9 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
-| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens or share links, so back these up rather than the live file. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links or alert webhook, so back these up rather than the live file. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
-| `TK_ALERT_WEBHOOK` | | Turns on [alerts](#alerts): the URL they are posted to. `{text}` in it takes the message instead. |
-| `TK_ALERT_FORMAT` | | `json` (default) or `text`. |
-| `TK_DASHBOARD_URL` | | The dashboard's public address, such as `https://stats.example.com`, so alerts can link to it. |
 
 For deployments that can't run commands in the container:
 
@@ -56,21 +53,17 @@ tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` heade
 
 ## Alerts
 
-With `TK_ALERT_WEBHOOK` set, tallykeeper checks every hour for what the start page's *Worth a look* finds in the last 7 days: a spike, a new referrer, a path that keeps showing the not-found page, or a site gone quiet. It posts what's new in one request, and sends each finding once. If the webhook fails, it tries again the next hour.
+Set a webhook under *Settings → Alerts* in the dashboard, and tallykeeper checks every hour for what the start page's *Worth a look* finds in the last 7 days: a spike, a new referrer, a path that keeps showing the not-found page, or a site gone quiet. It posts what's new in one request, and sends each finding once. If the webhook fails, it tries again the next hour, and the settings show the failure. *Send a test alert* checks the webhook; links in alerts point to the address the webhook was saved from.
 
-The JSON body has `text` and `content`, which Slack, Mattermost, Google Chat and Discord show as a message, and `alerts`, a list with `site`, `kind`, `title`, `text` and `url` for anything else. `TK_ALERT_FORMAT=text` sends the message as plain text instead, which suits ntfy:
+Sent as JSON, the body has `text` and `content`, which Slack, Mattermost, Google Chat and Discord show as a message, and `alerts`, a list with `site`, `kind`, `title`, `text` and `url` for anything else. Plain text suits ntfy (`https://ntfy.sh/my-secret-topic`).
 
-```sh
-TK_ALERT_WEBHOOK=https://ntfy.sh/my-secret-topic TK_ALERT_FORMAT=text
+For a webhook that reads only its address, put `{text}` in it: tallykeeper puts the message there, URL-encoded and cut to 500 characters, and sends a GET instead. With [Homey](https://support.homey.app/hc/en-us/articles/18292876827548), whose ID is under *More → Settings → General*, a Flow that starts with *Event received* `tallykeeper` gets the message as its tag:
+
+```
+https://webhook.homey.app/<homey-id>/tallykeeper?tag={text}
 ```
 
-For a webhook that reads only its URL, put `{text}` in it: tallykeeper puts the message there, URL-encoded and cut to 500 characters, and sends a GET instead. With [Homey](https://support.homey.app/hc/en-us/articles/18292876827548), whose ID is under *More → Settings → General*, a Flow that starts with *Event received* `tallykeeper` gets the message as its tag:
-
-```sh
-TK_ALERT_WEBHOOK=https://webhook.homey.app/<homey-id>/tallykeeper?tag={text}
-```
-
-Run `tallykeeper alerts test` to check the webhook.
+Backups leave the webhook out. Before 0.8.0 it was set by `TK_ALERT_WEBHOOK`; a server that still has it copies it into the settings once at start, and doesn't read it after that.
 
 ## Retention
 
