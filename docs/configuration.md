@@ -42,6 +42,12 @@ For deployments that can't run commands in the container:
 | `TK_ADMIN_PASSWORD_HASH` | The dashboard login, from `tallykeeper admin hash-password`. It's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
 | `TK_ADMIN_USERNAME` | The login's name. Default `admin`. |
 
+## Passkeys
+
+Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` and `TK_ADMIN_PASSWORD_HASH` change it without touching passkeys.
+
+Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Logins with a passkey count towards the same limits as passwords.
+
 ## Behind a reverse proxy
 
 tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away.

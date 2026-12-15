@@ -1,4 +1,5 @@
-// tallykeeper dashboard: bar widths and the chart's hover/keyboard readout.
+// tallykeeper dashboard: bar widths, the chart's hover/keyboard readout, live
+// counts, and passkeys (WebAuthn) on the login and settings pages.
 'use strict';
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('.bar[data-w]').forEach(function (el) {
@@ -91,4 +92,64 @@ document.addEventListener('DOMContentLoaded', function () {
       if (e.key === 'Escape') { hide(); }
     });
   });
+
+  // Passkeys. The server speaks JSON with binary fields as base64url.
+  var webauthn = window.PublicKeyCredential && navigator.credentials;
+  function b64u(buf) {
+    var s = '', bytes = new Uint8Array(buf);
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(s) {
+    var bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  function postJson(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'failed'); return j; }); });
+  }
+  function fail(el, err) {
+    if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // cancelled
+    el.textContent = (err && err.message) || 'That didn\'t work.';
+    el.hidden = false;
+  }
+
+  var login = document.querySelector('[data-passkey-login]');
+  if (login && webauthn) {
+    login.hidden = false;
+    var loginErr = login.querySelector('.error');
+    login.querySelector('button').addEventListener('click', function () {
+      loginErr.hidden = true;
+      postJson('/login/passkey/options', {}).then(function (o) {
+        o.challenge = unb64u(o.challenge);
+        return navigator.credentials.get({ publicKey: o });
+      }).then(function (c) {
+        return postJson('/login/passkey', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON),
+          authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature) });
+      }).then(function (j) { location.href = j.to; }, function (err) { fail(loginErr, err); });
+    });
+  }
+
+  var add = document.querySelector('[data-passkey-add]');
+  if (add) {
+    var addErr = document.querySelector('[data-passkey-error]');
+    if (!webauthn) { add.hidden = true; addErr.textContent = 'This browser can\'t use passkeys.'; addErr.hidden = false; }
+    add.addEventListener('submit', function (e) {
+      e.preventDefault();
+      addErr.hidden = true;
+      var csrf = add.querySelector('[name=_csrf]').value;
+      var name = add.querySelector('[name=name]').value;
+      postJson('/settings/passkeys/options', { _csrf: csrf }).then(function (o) {
+        o.challenge = unb64u(o.challenge);
+        o.user.id = unb64u(o.user.id);
+        o.excludeCredentials = o.excludeCredentials.map(function (x) { return { type: x.type, id: unb64u(x.id) }; });
+        return navigator.credentials.create({ publicKey: o });
+      }).then(function (c) {
+        return postJson('/settings/passkeys', { _csrf: csrf, name: name, clientDataJSON: b64u(c.response.clientDataJSON),
+          attestationObject: b64u(c.response.attestationObject) });
+      }).then(function (j) { location.href = j.to; }, function (err) { fail(addErr, err); });
+    });
+  }
 });
