@@ -74,3 +74,22 @@ test('migration 6 redacts what was stored before', () => {
     { path: '/u/:email', utm_source: ':email', props: '{"email":":redacted","plan":"pro"}' });
   assert.deepStrictEqual({ ...db.prepare('SELECT entry_path, exit_path FROM visits').get() }, { entry_path: '/u/:email', exit_path: '/u/:email' });
 });
+
+test('migration 16 keeps share links and lets a live feed have no site', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const fn of ['tk_redact_path', 'tk_redact_value', 'tk_redact_props']) db.function(fn, (x) => x); // migration 6, on no rows
+  const files = ['schema.sql', ...Array.from({ length: 14 }, (_, i) => i + 2).map((n) =>
+    fs.readdirSync(path.join(__dirname, '..', 'lib', 'migrations')).find((f) => f.startsWith(String(n).padStart(3, '0'))))
+    .map((f) => `migrations/${f}`)];
+  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
+  db.exec('PRAGMA user_version = 15');
+  db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
+  db.prepare("INSERT INTO share_links (site_id, name, token_hash, created_at) VALUES (1, 'client', 'h', 5)").run();
+  migrate(db);
+  assert.deepStrictEqual({ ...db.prepare('SELECT site_id, kind, name, token_hash, created_at FROM share_links').get() },
+    { site_id: 1, kind: 'dashboard', name: 'client', token_hash: 'h', created_at: 5 });
+  db.prepare("INSERT INTO share_links (site_id, kind, name, token_hash, created_at) VALUES (NULL, 'live', 'all', 'h2', 6)").run();
+  db.prepare("DELETE FROM sites").run();
+  assert.deepStrictEqual(db.prepare('SELECT name FROM share_links').all().map((r) => r.name), ['all'], 'a site\'s links go with it');
+});
