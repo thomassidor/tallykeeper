@@ -52,7 +52,7 @@ The image is `ghcr.io/thomassidor/tallykeeper:<version>`, built from each versio
 
 ```sh
 # make a hash of the dashboard password
-docker run --rm -it ghcr.io/thomassidor/tallykeeper:0.7.0 node bin/tallykeeper admin hash-password
+docker run --rm -it ghcr.io/thomassidor/tallykeeper:0.7.1 node bin/tallykeeper admin hash-password
 # put it in TK_ADMIN_PASSWORD_HASH and your domains in TK_SITES, then:
 docker compose up -d
 ```
