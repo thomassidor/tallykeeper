@@ -6,13 +6,20 @@ This is a technical description, not legal advice. Whoever runs a site is the da
 
 ## What is stored
 
+```mermaid
+flowchart LR
+    req["A request<br/>IP address, user agent,<br/>page URL, referrer"] --> server["tallykeeper"]
+    server --> row[("One event row<br/>path, referrer host, country,<br/>browser group, visitor hash")]
+    server -.->|thrown away| gone["IP address, user agent,<br/>query string, full referrer"]
+```
+
 Each event is one row with these fields (see `lib/schema.sql`):
 
 | Field | Example | How it is made |
 |---|---|---|
 | Time | 2026-12-13 10:04 | When the server received the event |
 | Event name | `pageview`, `Signup` | Sent by the page |
-| Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server. Personal data in the path is replaced (see below), and a site can stop tracking some paths or count them as one page. |
+| Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server; only the UTM tags are kept, in their own fields. Personal data in the path is replaced (see below), and a site can stop tracking some paths or count them as one page. |
 | Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
 | UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit. Personal data in them is replaced (see below). |
 | Browser, OS, device type | `Firefox`, `Android`, `Mobile` | Coarse groups taken from the user agent. The user agent itself is thrown away. |
@@ -53,11 +60,18 @@ When an event arrives, the server computes:
 visitor = sha256(daily salt + site + IP address + user agent), cut to 16 bytes
 ```
 
-The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight. Afterwards:
+The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight. So:
 
 - Within one day, one browser on one network counts as one visitor on one site.
 - On the next day, the same person gets a different hash that can't be linked to the old one, by anyone, including whoever runs tallykeeper. The salt that could recompute it no longer exists.
 - The same person on two sites gets two unrelated hashes, because the site is part of the hash.
+
+```mermaid
+flowchart LR
+    mon["Monday<br/>salt deleted"] --> h1["7c1e…a904<br/>can't be recomputed"]
+    tue["Tuesday<br/>salt deleted"] --> h2["e05b…31fd<br/>can't be recomputed"]
+    today["Today<br/>salt kept"] --> h3["4a9f…c2d8<br/>counts as one visitor"]
+```
 
 The trade-off: a person who visits on two days counts as two visitors, and "unique visitors" over a month is really the sum of daily uniques. The dashboard says so.
 

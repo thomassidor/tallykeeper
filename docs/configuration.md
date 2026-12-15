@@ -1,0 +1,49 @@
+# Configuration
+
+## Commands
+
+`bin/tallykeeper` with no arguments lists every command and option.
+
+| Command | What it does |
+|---|---|
+| `serve` | Runs the server: dashboard, tracker and API. |
+| `admin set-password` | Sets the dashboard login (12+ characters). |
+| `admin hash-password` | Prints a hash for `TK_ADMIN_PASSWORD_HASH`. |
+| `site add <domain>`, `site list`, `site remove <domain>` | Manages sites. Removing one deletes its events. |
+| `token add <name> [--scope read\|annotate]`, `token list`, `token remove <id>` | Manages API tokens. |
+| `geoip fetch` | Downloads the DB-IP Lite country database (CC BY 4.0). Without it, countries aren't looked up. |
+| `backup <file>` | Writes a consistent copy of the database, also while it runs. |
+
+## Environment
+
+Every `serve` option can also be set in the environment, which is how the Docker image is configured.
+
+| Variable | Option | What it does |
+|---|---|---|
+| `TK_DATA` | `--data` | Where the database lives. Default `./data`; `/data` in the image. |
+| `TK_HOST`, `TK_PORT` | `--host`, `--port` | Where to listen. Default `127.0.0.1:4322`; `0.0.0.0:4322` in the image. |
+| `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port. |
+| `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
+| `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
+| `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins or tokens, so back these up rather than the live file. |
+| `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. |
+| `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
+
+For deployments that can't run commands in the container:
+
+| Variable | What it does |
+|---|---|
+| `TK_SITES` | Comma-separated domains. Missing ones are added at start. None are ever removed; delete sites in the dashboard. |
+| `TK_ADMIN_PASSWORD_HASH` | The dashboard login, from `tallykeeper admin hash-password`. It's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
+| `TK_ADMIN_USERNAME` | The login's name. Default `admin`. |
+
+## Behind a reverse proxy
+
+tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away.
+
+[compose.example.yaml](../compose.example.yaml) publishes the port on `127.0.0.1` only, so the proxy on the same host is the only thing that can reach it and `TK_TRUST_PROXY=all` is safe. Turn off the proxy's logging for `/_tk/*` ([why](../PRIVACY.md#the-reverse-proxys-logs)).
+
+## Retention
+
+Each site keeps events for 730 days by default. Change it in the site's settings. Older events, and the daily rollups of their days, are deleted every few minutes.

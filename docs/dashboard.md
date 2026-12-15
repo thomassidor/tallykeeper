@@ -1,0 +1,59 @@
+# The dashboard
+
+![A site's dashboard: unique visitors, visits, page views, bounce rate, visit duration and custom events for the last 30 days, a chart of visitors and page views, and the top pages](../website/img/dashboard.webp)
+
+## The start page
+
+The start page shows every site at a glance for today, the last 7 days or the last 30 days: the totals, then one card per site (busiest first) with its visitors, a line of visitors over the period, page views, bounce rate, goal completions, top page and top referrer.
+
+Above the cards, *Worth a look* lists what stands out:
+
+- **Spike:** a day with at least 20 visitors and 3 times the period's median day, with the referrer that sent the most.
+- **New referrer:** one that sent at least 5 visitors in the period and none in the 30 days before.
+- **Not found:** a path that showed the not-found page (`data-404`) at least 3 times.
+- **Quiet:** a site with no events for 2 days, or none yet.
+
+## A site's page
+
+**Periods.** Today, the last 7, 30 or 90 days, the last 12 months, or a custom range. Each number is compared with the period of the same length before it.
+
+**Visitors.** Unique visitors are counted per day. Someone who comes back on another day counts again, because the visitor hash changes daily ([why](../PRIVACY.md#counting-unique-visitors-without-cookies)).
+
+**Visits.** A visit ends after 30 minutes without activity, and counts in the period it started in.
+- A **bounce** is a visit with one page view and nothing else.
+- **Visit duration** runs from the first event to the last, so it leaves out the time on the last page.
+- **Engaged time** is the time pages were shown and in use (with input in the last 30 seconds), last page included.
+
+**Pages** lists the top pages with their average engaged time and scroll depth, and the pages where visits start and end.
+
+**Filters.** Click any page, referrer, country, device, browser, OS or campaign to filter the whole page by it. Filters stack, and each one can be removed from the chips above the numbers. A referrer or UTM filter selects whole visits, because a visit keeps its landing page's source on every event.
+
+**Live.** The count next to a site's name is the visitors with an event in the last 5 minutes. It refreshes every 30 seconds.
+
+**Export.** *Export CSV* downloads what's on screen, for the same period and filters, with up to 1,000 rows per list. It holds counts only.
+
+## Goals
+
+A goal is a custom event name or a page path, where `*` is a wildcard (`/blog/*`). Add them in a site's settings. The dashboard shows how many visitors reached each goal, and what share of all visitors that is.
+
+## Funnels
+
+A funnel is 2 to 8 steps, one per line in a site's settings: a page path (`/pricing`, `/blog/*`) or a custom event name (`Signup`).
+
+The dashboard shows how many visitors took the steps in that order within one visit (other pages in between are fine), and how many dropped off at each step. A visitor counts once, at the furthest step any of their visits reached. Filters apply to funnels, except a page filter.
+
+## Annotations
+
+Annotations are short notes on a site's chart, such as "Deployed v1.2" or "Posted on HN". Each shows as a dashed line with a marker. Add them in a site's settings, or from a script with an *annotate* token, for example on every deploy:
+
+```sh
+curl -H "Authorization: Bearer tkt_…" \
+  -d '{"site": "example.com", "text": "Deployed v1.2"}' \
+  https://stats.example.com/api/v1/annotations
+```
+
+`ts` sets when it happened, as milliseconds since 1970 or an ISO 8601 time. The default is now. An annotate token can do nothing else.
+
+## Speed
+
+Long periods read daily rollups: each finished UTC day's totals and lists, counted once. They're exact, because a visitor hash lasts only one UTC day. A background job builds them, a month per site at a time. Filtered views read the events directly.
