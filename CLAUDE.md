@@ -34,7 +34,7 @@ tallykeeper is self-hosted, privacy- and GDPR-first web analytics for Thomas's o
 - **Share links** show one site's dashboard read-only, with no export, live count or settings.
 - **Alerts** go to a webhook only (no SMTP).
 - **The SDK** is published to npm as `tallykeeper`.
-- **barleybay.net** moves off Aptabase to tallykeeper.
+- **barleybay.net** (the open-farming repo) has moved off Aptabase and uses only the tracker; it sends no custom events.
 
 ## Local development
 
