@@ -33,7 +33,8 @@ function spikeDb() {
 test('a spike is sent once, with a link, and a site with no events is not news', async () => {
   const { db } = spikeDb();
   const h = hook();
-  const opts = { url: 'https://hooks.example/x', now: NOW, tz: TZ, baseUrl: 'https://stats.example/', fetchImpl: h.fetchImpl };
+  alerts.configure(db, { url: 'https://hooks.example/x', baseUrl: 'https://stats.example/' });
+  const opts = { now: NOW, tz: TZ, fetchImpl: h.fetchImpl };
   const sent = await alerts.check(db, opts);
   assert.deepStrictEqual(sent.map((a) => `${a.site} ${a.kind}`), ['a.test spike']);
   assert.strictEqual(h.calls.length, 1);
@@ -53,17 +54,22 @@ test('a spike is sent once, with a link, and a site with no events is not news',
 test('a failed send is tried again at the next check', async () => {
   const { db } = spikeDb();
   const down = hook(500);
-  await assert.rejects(alerts.check(db, { url: 'https://hooks.example/x', now: NOW, tz: TZ, fetchImpl: down.fetchImpl }), /answered 500/);
+  alerts.configure(db, { url: 'https://hooks.example/x' });
+  await assert.rejects(alerts.check(db, { now: NOW, tz: TZ, fetchImpl: down.fetchImpl }), /answered 500/);
+  assert.match(alerts.config(db).lastError, /answered 500/);
   const up = hook();
-  const sent = await alerts.check(db, { url: 'https://hooks.example/x', now: NOW + 3600e3, tz: TZ, fetchImpl: up.fetchImpl });
+  const sent = await alerts.check(db, { now: NOW + 3600e3, tz: TZ, fetchImpl: up.fetchImpl });
   assert.strictEqual(sent.length, 1);
+  assert.strictEqual(alerts.config(db).lastError, null);
+  assert.strictEqual(alerts.config(db).lastSent, NOW + 3600e3);
 });
 
 test('a quiet site is sent once per quiet spell, and keys are forgotten after 30 days', async () => {
   const { db } = freshDb(['old.test']);
   visit(db, 'old.test', { ts: NOW - 3 * DAY });
   const h = hook();
-  const opts = { url: 'https://hooks.example/x', tz: TZ, fetchImpl: h.fetchImpl };
+  alerts.configure(db, { url: 'https://hooks.example/x' });
+  const opts = { tz: TZ, fetchImpl: h.fetchImpl };
   assert.deepStrictEqual((await alerts.check(db, { ...opts, now: NOW })).map((a) => a.kind), ['quiet']);
   assert.strictEqual((await alerts.check(db, { ...opts, now: NOW + DAY })).length, 0, 'still the same quiet spell');
   // Back, then quiet again: a new spell.
@@ -98,4 +104,23 @@ test('{text} in the URL gets the message, by GET, for webhooks like Homey\'s', a
   const many = Array.from({ length: 50 }, (_, i) => ({ ...one[0], site: `s${i}.test` }));
   await alerts.post('https://x.test/?tag={text}', many, { fetchImpl: h.fetchImpl });
   assert.ok(new URL(h.calls[1].url).searchParams.get('tag').length <= 500);
+});
+
+test('the webhook is set in the settings, checked, and taken from the old environment once', async () => {
+  const { db } = spikeDb();
+  const h = hook();
+  assert.deepStrictEqual(await alerts.check(db, { now: NOW, tz: TZ, fetchImpl: h.fetchImpl }), [], 'off without a webhook');
+  assert.strictEqual(h.calls.length, 0);
+  assert.throws(() => alerts.configure(db, { url: 'ftp://x.test/' }), /http or https/);
+  assert.throws(() => alerts.configure(db, { url: 'not a url' }), /full URL/);
+  assert.throws(() => alerts.configure(db, { url: 'https://x.test/', format: 'xml' }), /format/);
+
+  const env = { TK_ALERT_WEBHOOK: 'https://webhook.homey.app/abc/tallykeeper?tag={text}', TK_DASHBOARD_URL: 'https://stats.example' };
+  assert.strictEqual(alerts.adoptEnv(db, env), true);
+  assert.deepStrictEqual({ ...alerts.config(db), lastSent: undefined },
+    { url: env.TK_ALERT_WEBHOOK, format: 'json', baseUrl: 'https://stats.example', lastSent: undefined, lastError: null });
+  alerts.configure(db, { url: '' });
+  assert.strictEqual(alerts.adoptEnv(db, env), false, 'only once: turning alerts off holds');
+  assert.strictEqual(alerts.config(db).url, null);
+  await assert.rejects(alerts.sendTest(db, { fetchImpl: h.fetchImpl }), /set a webhook first/);
 });

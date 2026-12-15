@@ -117,7 +117,7 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
     const a = authenticator('es256', { rpId: '127.0.0.1' });
     const added = await post('/settings/passkeys', { _csrf: csrf, name: 'Laptop', ...a.create(create.challenge, base) }, cookie);
     assert.strictEqual(added.status, 200, await added.clone().text());
-    assert.strictEqual((await added.json()).to, '/settings?passkey=1');
+    assert.strictEqual((await added.json()).to, '/settings?saved=passkey');
     const again = await post('/settings/passkeys', { _csrf: csrf, name: 'Laptop', ...a.create(create.challenge, base) }, cookie);
     assert.strictEqual(again.status, 400, 'a challenge is used once');
     assert.match(await (await fetch(`${base}/settings`, { headers: { Cookie: cookie } })).text(), /<td>Laptop<\/td>/);

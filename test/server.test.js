@@ -334,3 +334,30 @@ test('share links show one site read-only, without a login, until revoked', asyn
     assert.strictEqual((await fetch(`${t.base}/share/${token}`)).status, 404);
   } finally { await t.close(); }
 });
+
+test('alerts are set, tested and turned off under Settings', async () => {
+  const hooked = [];
+  const hookServer = require('node:http').createServer((q, r) => { hooked.push(q.url); r.end(); });
+  await new Promise((r) => hookServer.listen(0, '127.0.0.1', r));
+  const t = await start();
+  try {
+    const d = await dashboard(t);
+    assert.match(await (await d.get('/settings')).text(), /Alerts are off\./);
+    assert.strictEqual((await d.post('/settings/alerts', { webhook: 'ftp://nope', format: 'json' })).status, 400);
+    const hookUrl = `http://127.0.0.1:${hookServer.address().port}/h/tallykeeper?tag={text}`;
+    const saved = await d.post('/settings/alerts', { webhook: hookUrl, format: 'text' });
+    assert.strictEqual(saved.status, 303);
+    assert.strictEqual(saved.headers.get('location'), '/settings?saved=alerts#alerts');
+    const page = await (await d.get('/settings?saved=alerts')).text();
+    assert.ok(page.includes(`value="${hookUrl.replace('&', '&amp;')}"`));
+    assert.match(page, /<option value="text" selected>/);
+    assert.match(page, /Alerts saved/);
+    assert.strictEqual((await d.post('/settings/alerts/test', {})).status, 303);
+    assert.strictEqual(new URL(hooked[0], 'http://x').searchParams.get('tag'), 'tallykeeper: Test. Alerts reach this webhook. http://' + new URL(t.base).host);
+    assert.strictEqual((await d.post('/settings/alerts', { webhook: '' })).headers.get('location'), '/settings?saved=alerts-off#alerts');
+    assert.match(await (await d.get('/settings')).text(), /Alerts are off\./);
+  } finally {
+    await t.close();
+    await new Promise((r) => hookServer.close(r));
+  }
+});
