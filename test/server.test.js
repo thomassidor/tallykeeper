@@ -144,6 +144,19 @@ async function dashboard(t) {
   return { cookie, get, post };
 }
 
+test('adding a site lands on its settings, with a way to its dashboard', async () => {
+  const t = await start();
+  try {
+    const d = await dashboard(t);
+    const res = await d.post('/sites', { domain: 'new.example' });
+    assert.strictEqual(res.headers.get('location'), '/sites/new.example/settings?added=1');
+    const page = await (await d.get(res.headers.get('location'))).text();
+    assert.match(page, /new\.example is added/);
+    assert.match(page, /<a class="btn" href="\/sites\/new\.example">Open the dashboard<\/a>/);
+    assert.doesNotMatch(await (await d.get('/sites/new.example/settings')).text(), /is added/);
+  } finally { await t.close(); }
+});
+
 test('path rules are added and removed in a site\'s settings', async () => {
   const t = await start();
   try {

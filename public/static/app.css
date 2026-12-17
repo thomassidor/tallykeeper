@@ -219,6 +219,8 @@ td { padding: 4px 0; border-top: 1px solid var(--grid); vertical-align: top; }
 .list a.name:hover { text-decoration: underline; }
 .list details summary { cursor: pointer; }
 table.props td { border: 0; padding: 2px 0 2px 16px; color: var(--ink-2); }
+a.btn { display: inline-block; font-weight: 600; color: var(--on-btn); background: var(--btn); border-radius: 8px; padding: 9px 16px; text-decoration: none; }
+a.btn:hover { filter: brightness(1.12); }
 button.secondary { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--border); }
 .login .passkey { margin-top: 12px; display: grid; }
 .login .passkey[hidden] { display: none; }
