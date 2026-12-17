@@ -4,7 +4,7 @@
 
 ## The start page
 
-The start page shows every site at a glance for today, the last 7 days or the last 30 days: the totals, then one card per site (busiest first) with its visitors, a line of visitors over the period, page views, bounce rate, goal completions, top page and top referrer.
+The start page shows every site at a glance for today, the last 7 days or the last 30 days: the totals, then one card per site (busiest first) with its visitors, a line of visitors over the period, page views, bounce rate, goal completions, top page and top referrer. Adding a site there opens its settings, with the tracking snippet and a button to its dashboard.
 
 Above the cards, *Worth a look* lists what stands out:
 
