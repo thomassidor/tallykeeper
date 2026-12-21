@@ -154,15 +154,14 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
     <div class="steps">
       <div class="step">
         <h3><span class="n">1</span>Start it</h3>
-        <p>The image is on GitHub's registry. Configure it from the environment:</p>
+        <p>The image is on GitHub's registry. Configure it from the environment, then log in once with the setup code in its log:</p>
 <pre><code><span class="c"># compose.yaml</span>
 services:
   tallykeeper:
-    image: ghcr.io/thomassidor/tallykeeper:0.9.1
+    image: ghcr.io/thomassidor/tallykeeper:0.10.0
     ports: ["127.0.0.1:4380:4322"]
     environment:
       TK_SITES: example.com
-      TK_ADMIN_PASSWORD_HASH: <span class="s">"scrypt:…"</span>
     volumes: ["./data:/data"]</code></pre>
       </div>
       <div class="step">
