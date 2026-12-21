@@ -16,6 +16,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
+    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.7.0.tar.gz",
     "maxmind": "^5.1.1"
   }
 }

@@ -86,10 +86,45 @@ test('migration 16 keeps share links and lets a live feed have no site', () => {
   db.exec('PRAGMA user_version = 15');
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   db.prepare("INSERT INTO share_links (site_id, name, token_hash, created_at) VALUES (1, 'client', 'h', 5)").run();
-  migrate(db);
+  db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', 'migrations', '016-live-feeds.sql'), 'utf8'));
   assert.deepStrictEqual({ ...db.prepare('SELECT site_id, kind, name, token_hash, created_at FROM share_links').get() },
     { site_id: 1, kind: 'dashboard', name: 'client', token_hash: 'h', created_at: 5 });
   db.prepare("INSERT INTO share_links (site_id, kind, name, token_hash, created_at) VALUES (NULL, 'live', 'all', 'h2', 6)").run();
   db.prepare("DELETE FROM sites").run();
   assert.deepStrictEqual(db.prepare('SELECT name FROM share_links').all().map((r) => r.name), ['all'], 'a site\'s links go with it');
+});
+
+test('migration 17 moves logins, passkeys, tokens and links to keeperkit, and they go on working', async () => {
+  const crypto = require('node:crypto');
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const fn of ['tk_redact_path', 'tk_redact_value', 'tk_redact_props']) db.function(fn, (x) => x);
+  const files = ['schema.sql', ...fs.readdirSync(path.join(__dirname, '..', 'lib', 'migrations')).filter((f) => f < '017').sort().map((f) => `migrations/${f}`)];
+  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
+  db.exec('PRAGMA user_version = 16');
+  db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
+  // what 0.9 stored: an admin with a scrypt hash, a session, a passkey, an API token, a share link and a live feed
+  const salt = crypto.randomBytes(16);
+  const hash = `scrypt:32768:8:1:${salt.toString('base64')}:${crypto.scryptSync('a long enough password', salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString('base64')}`;
+  db.prepare("INSERT INTO users (id, username, password_hash) VALUES (3, 'Admin', ?)").run(hash);
+  db.prepare("INSERT INTO sessions (token_hash, user_id, csrf, expires_at) VALUES ('t', 3, 'c', 9e15)").run();
+  db.prepare("INSERT INTO passkeys (user_id, cred_id, public_key, alg, sign_count, name, created_at) VALUES (3, 'cred', x'00', -7, 4, 'Laptop', 1000)").run();
+  const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  const api = `tkt_${'a'.repeat(43)}`, share = `tks_${'b'.repeat(43)}`, live = `tkl_${'c'.repeat(43)}`;
+  db.prepare("INSERT INTO api_tokens (name, scope, token_hash, created_at, last_used_at) VALUES ('widget', 'read', ?, 1000, 2000)").run(sha(api));
+  db.prepare("INSERT INTO share_links (site_id, kind, name, token_hash, created_at) VALUES (1, 'dashboard', 'client', ?, 3000)").run(sha(share));
+  db.prepare("INSERT INTO share_links (site_id, kind, name, token_hash, created_at) VALUES (NULL, 'live', 'all', ?, 4000)").run(sha(live));
+  migrate(db);
+  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, VERSION);
+  assert.deepStrictEqual({ ...db.prepare('SELECT id, name, role, login FROM users').get() }, { id: 3, name: 'Admin', role: 'admin', login: 'admin' });
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0, 'everyone signs in once more');
+  assert.deepStrictEqual({ ...db.prepare('SELECT user_id, sign_count, user_handle FROM passkeys').get() },
+    { user_id: 3, sign_count: 4, user_handle: Buffer.from('tk-user-3').toString('base64url') });
+
+  const { users } = require('../lib/auth').createAuth(db, { secureCookies: false });
+  assert.strictEqual((await users.signInWithPassword('admin', 'a long enough password')).id, 3, 'the password carries over');
+  assert.strictEqual(require('../lib/tokens').checkToken(db, `Bearer ${api}`, 'read').name, 'widget');
+  assert.strictEqual(require('../lib/tokens').listTokens(db)[0].created_at, 1000);
+  assert.strictEqual(require('../lib/shares').siteForShare(db, share).domain, 'example.com');
+  assert.deepStrictEqual(require('../lib/shares').feedFor(db, live), { site: null });
 });

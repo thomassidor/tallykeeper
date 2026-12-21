@@ -16,7 +16,7 @@ tallykeeper is self-hosted, privacy- and GDPR-first web analytics for Thomas's o
   - engaged time and scroll depth per page view, sent when a page is hidden and added to the page view, not stored as events. Scroll depth is a percentage in steps of 10; no window or page size is sent.
 - **Visits:** an event joins the visitor's visit if it comes less than 30 minutes after their previous one. Each event stores `session_start` and the visit's landing referrer and UTM tags, so filters select whole visits.
 - **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events.
-- **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. CommonJS, tested with `node --test`. Keep dependencies minimal; `maxmind` is the only one.
+- **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. CommonJS, tested with `node --test`. Keep dependencies minimal: `maxmind`, and `keeperkit` for the login (users, sessions, passkeys, tokens and links). Improve keeperkit rather than working around it here.
 - **Deployment:** a public Docker image on GHCR (`ghcr.io/thomassidor/tallykeeper`), built from `v*` tags and configured by env, so it works where no command can be run in the container.
 - **Ingest:** a same-origin proxy: each site proxies `/_tk/*` to tallykeeper.
 - **Dashboard:** server-rendered, with a single admin login (password or passkey). The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.

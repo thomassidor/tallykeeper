@@ -7,7 +7,7 @@ const { freshDb, FIREFOX } = require('./helpers');
 
 async function start(opts = {}) {
   const { db, sites } = freshDb();
-  auth.setPassword(db, 'admin', 'a long enough password');
+  await auth.setPassword(db, 'admin', 'a long enough password');
   const server = createServer({ db, secureCookies: false, trustProxy: ['127.0.0.1', '::1'], ...opts });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -212,7 +212,7 @@ test('the stats API needs a read token and returns the dashboard counts as JSON'
     assert.strictEqual(stats.series.length, 7);
     assert.ok(!JSON.stringify(stats).includes(t.sites[0].api_key), 'the site key stays out');
     assert.strictEqual((await get('/api/v1/stats?site=nope.org', read)).status, 404);
-    assert.ok(t.db.prepare("SELECT last_used_at FROM api_tokens WHERE name = 'widget'").get().last_used_at);
+    assert.ok(t.db.prepare("SELECT last_used_at FROM tokens WHERE kind = 'api' AND name = 'widget'").get().last_used_at);
   } finally { await t.close(); }
 });
 
@@ -223,11 +223,11 @@ test('tokens are made, shown once and revoked in the settings', async () => {
     const made = await d.post('/settings/tokens', { name: 'Phone', scope: 'read' });
     assert.strictEqual(made.status, 200);
     const token = (await made.text()).match(/tkt_[A-Za-z0-9_-]+/)[0];
-    assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM api_tokens').get().n, 1);
+    assert.strictEqual(t.db.prepare("SELECT COUNT(*) AS n FROM tokens WHERE kind = 'api'").get().n, 1);
     const settings = await (await d.get('/settings')).text();
     assert.ok(!settings.includes(token), 'the token is not shown again');
     assert.match(settings, /Phone/);
-    const id = t.db.prepare('SELECT id FROM api_tokens').get().id;
+    const id = t.db.prepare("SELECT id FROM tokens WHERE kind = 'api'").get().id;
     assert.strictEqual((await d.post(`/settings/tokens/${id}/delete`, {})).status, 303);
     assert.strictEqual((await fetch(`${t.base}/api/v1/sites`, { headers: { Authorization: `Bearer ${token}` } })).status, 401);
   } finally { await t.close(); }
@@ -274,20 +274,29 @@ test('rate limits count an IPv6 address by its /64', () => {
   assert.strictEqual(rateKey('fe80::1%eth0'), 'fe80:0:0:0::/64');
 });
 
-test('login tries are limited per /64 and across all addresses', async () => {
-  const t = await start({ trustProxy: 'all', loginsPerMinute: 15 });
+test('wrong logins wait longer each time per /64, and password checks take turns', async () => {
+  let clock = Date.now();
+  const t = await start({ trustProxy: 'all', now: () => clock });
   const login = (ip) => fetch(`${t.base}/login`, {
     method: 'POST', redirect: 'manual',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: t.base, 'X-Forwarded-For': ip },
     body: 'username=admin&password=wrong+password+here',
-  }).then((r) => r.status);
+  });
   try {
+    // each wrong try makes the next wait (1 s, 2 s, 4 s … up to a minute); after 10 the /64 waits 15 minutes
     const one64 = [];
-    for (let i = 1; i <= 11; i++) one64.push(await login(`2001:db8:1:2::${i.toString(16)}`));
+    for (let i = 1; i <= 11; i++) { one64.push((await login(`2001:db8:1:2::${i.toString(16)}`)).status); clock += 61e3; }
     assert.deepStrictEqual(one64, [...Array(10).fill(401), 429], 'rotating within a /64 does not help');
-    const spread = [];
-    for (let i = 1; i <= 6; i++) spread.push(await login(`2001:db8:9:${i.toString(16)}::1`));
-    assert.deepStrictEqual(spread, [401, 401, 401, 401, 401, 429], 'the limit across all addresses holds');
+    const first = await login('2001:db8:9:1::1');
+    assert.strictEqual(first.status, 401);
+    const again = await login('2001:db8:9:1::2');
+    assert.strictEqual(again.status, 429, 'right away again: wait');
+    assert.match(await again.text(), /Wait 1 s/);
+    assert.strictEqual((await login('2001:db8:9:2::1')).status, 401, 'another /64 is not held back');
+    // many at once from one address: two are checked, the rest told to try again in a moment
+    const burst = await Promise.all(Array.from({ length: 5 }, () => login('2001:db8:9:3::1').then((r) => r.status)));
+    assert.ok(burst.includes(503), `some are busy: ${burst}`);
+    assert.ok(burst.includes(401));
   } finally {
     await t.close();
   }
@@ -341,8 +350,8 @@ test('share links show one site read-only, without a login, until revoked', asyn
     assert.strictEqual((await fetch(`${t.base}/share/${token}/../../sites/example.com`, { redirect: 'manual' })).status, 303, 'the dashboard still needs a login');
     assert.strictEqual((await fetch(`${t.base}/share/tks_${'x'.repeat(43)}`)).status, 404);
 
-    const id = t.db.prepare('SELECT id FROM share_links').get().id;
-    assert.ok(t.db.prepare('SELECT last_used_at FROM share_links').get().last_used_at);
+    const id = t.db.prepare("SELECT id FROM tokens WHERE kind = 'share'").get().id;
+    assert.ok(t.db.prepare("SELECT last_used_at FROM tokens WHERE kind = 'share'").get().last_used_at);
     assert.strictEqual((await d.post(`/sites/example.com/shares/${id}/delete`, {})).status, 303);
     assert.strictEqual((await fetch(`${t.base}/share/${token}`)).status, 404);
   } finally { await t.close(); }
@@ -373,7 +382,7 @@ test('a live feed answers one site\'s live count as JSON, until revoked', async 
     const share = (await (await d.post('/sites/example.com/shares', { name: 'Client' })).text()).match(/\/share\/(tks_[A-Za-z0-9_-]+)/)[1];
     assert.strictEqual((await fetch(`${t.base}/live/${share}`)).status, 404, 'nor a share link a feed');
 
-    const id = t.db.prepare("SELECT id FROM share_links WHERE kind = 'live'").get().id;
+    const id = t.db.prepare("SELECT id FROM tokens WHERE kind = 'live'").get().id;
     assert.strictEqual((await d.post(`/sites/example.com/feeds/${id}/delete`, {})).status, 303);
     assert.strictEqual((await fetch(`${t.base}/live/${token}`)).status, 404);
   } finally { await t.close(); }
@@ -394,7 +403,7 @@ test('a live feed of all sites answers every site\'s count and the total', async
     const body = await (await fetch(`${t.base}/live/${token}`)).json();
     assert.deepStrictEqual([body.visitors, body.sites, body.window], [1, { 'example.com': 1 }, 300]);
 
-    const id = t.db.prepare("SELECT id FROM share_links WHERE kind = 'live'").get().id;
+    const id = t.db.prepare("SELECT id FROM tokens WHERE kind = 'live'").get().id;
     assert.strictEqual((await d.post(`/sites/example.com/feeds/${id}/delete`, {})).status, 303);
     assert.strictEqual((await fetch(`${t.base}/live/${token}`)).status, 200, 'a site\'s settings can\'t revoke it');
     assert.strictEqual((await d.post(`/settings/feeds/${id}/delete`, {})).status, 303);
@@ -427,4 +436,55 @@ test('alerts are set, tested and turned off under Settings', async () => {
     await t.close();
     await new Promise((r) => hookServer.close(r));
   }
+});
+
+test('the first admin signs in with the setup code from the log and chooses a password', async () => {
+  const { db } = freshDb();
+  const { setupCode } = await auth.setupCode(db, 'admin');
+  let clock = Date.now();
+  const server = createServer({ db, secureCookies: false, now: () => clock });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (p, body, cookie) => fetch(`${base}${p}`, { method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base, ...(cookie ? { Cookie: cookie } : {}) }, body: new URLSearchParams(body).toString() });
+  try {
+    assert.match(await (await fetch(`${base}/login`)).text(), /setup code the server printed/);
+    assert.strictEqual((await post('/login', { code: 'WRONGCODE' })).status, 401);
+    clock += 2000;   // a wrong code is a wrong try: the next waits a second
+    const signed = await post('/login', { code: setupCode });
+    assert.strictEqual(signed.status, 303);
+    assert.strictEqual(signed.headers.get('location'), '/setup');
+    const cookie = signed.headers.get('set-cookie').split(';')[0];
+    const dash = await fetch(`${base}/`, { headers: { Cookie: cookie }, redirect: 'manual' });
+    assert.strictEqual(dash.headers.get('location'), '/setup', 'nothing but choosing the password');
+    const page = await (await fetch(`${base}/setup`, { headers: { Cookie: cookie } })).text();
+    const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+    assert.strictEqual((await post('/setup', { _csrf: csrf, password: 'a long enough password', again: 'not the same one!' }, cookie)).status, 400);
+    assert.strictEqual((await post('/setup', { _csrf: csrf, password: 'short', again: 'short' }, cookie)).status, 400);
+    const set = await post('/setup', { _csrf: csrf, password: 'a long enough password', again: 'a long enough password' }, cookie);
+    assert.strictEqual(set.status, 303);
+    const full = set.headers.get('set-cookie').split(';')[0];
+    assert.strictEqual((await fetch(`${base}/`, { headers: { Cookie: full }, redirect: 'manual' })).status, 200);
+    assert.strictEqual((await post('/login', { code: setupCode })).status, 401, 'the code is used up');
+    clock += 2000;
+    assert.strictEqual((await post('/login', { username: 'admin', password: 'a long enough password' })).status, 303);
+    assert.doesNotMatch(await (await fetch(`${base}/login`)).text(), /setup code the server printed/);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('removing a site revokes its share links and live feeds, so a new site with its id shows nothing', () => {
+  const { db, sites } = freshDb(['old.example']);
+  const shares = require('../lib/shares');
+  const link = shares.createShare(db, sites[0].id, 'client');
+  const feed = shares.createShare(db, sites[0].id, 'tv', Date.now(), 'live');
+  const all = shares.createShare(db, null, 'everything', Date.now(), 'live');
+  assert.strictEqual(shares.siteForShare(db, link).domain, 'old.example');
+  require('../lib/sites').removeSite(db, 'old.example');
+  const again = require('../lib/sites').addSite(db, 'new.example', 0);
+  assert.strictEqual(again.id, sites[0].id, 'SQLite gives the id out again');
+  assert.strictEqual(shares.siteForShare(db, link), null);
+  assert.strictEqual(shares.feedFor(db, feed), null);
+  assert.deepStrictEqual(shares.feedFor(db, all), { site: null }, 'a feed of all sites stays');
 });
