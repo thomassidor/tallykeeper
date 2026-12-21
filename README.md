@@ -51,11 +51,12 @@ Each site forwards `/_tk/*` to tallykeeper. The tracker sends the page's path an
 The image is `ghcr.io/thomassidor/tallykeeper:<version>`, built from each version tag for amd64 and arm64. Start from [compose.example.yaml](compose.example.yaml):
 
 ```sh
-# make a hash of the dashboard password
-docker run --rm -it ghcr.io/thomassidor/tallykeeper:0.9.1 node bin/tallykeeper admin hash-password
-# put it in TK_ADMIN_PASSWORD_HASH and your domains in TK_SITES, then:
+# put your domains in TK_SITES, then:
 docker compose up -d
+docker compose logs tallykeeper   # the setup code for the first login
 ```
+
+On the login page, enter the setup code once and choose the admin's password.
 
 ### From source
 

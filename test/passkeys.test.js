@@ -4,8 +4,9 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const { createServer } = require('../lib/server');
 const auth = require('../lib/auth');
-const webauthn = require('../lib/webauthn');
 const { freshDb } = require('./helpers');
+
+// The dashboard's passkeys, on keeperkit: add one, log in with it, remove it.
 
 // A tiny CBOR encoder, for building what an authenticator sends.
 function enc(v) {
@@ -58,46 +59,13 @@ function authenticator(kind = 'es256', { rpId = '127.0.0.1', counter = 0 } = {})
   };
 }
 
-test('registration and login verify, for ES256 and EdDSA', () => {
-  for (const kind of ['es256', 'ed25519']) {
-    const a = authenticator(kind, { rpId: 'stats.example' });
-    const opts = { challenge: 'c1', origin: 'https://stats.example', rpId: 'stats.example' };
-    const reg = webauthn.verifyRegistration(a.create('c1', opts.origin), opts);
-    assert.strictEqual(reg.credId, a.id);
-    assert.strictEqual(reg.alg, kind === 'es256' ? -7 : -8);
-    const stored = { public_key: reg.publicKey, alg: reg.alg, sign_count: 0 };
-    const opts2 = { ...opts, challenge: 'c2' };
-    assert.strictEqual(webauthn.verifyAssertion(a.get('c2', opts.origin), stored, opts2), 0);
-
-    assert.throws(() => webauthn.verifyAssertion(a.get('c2', 'https://evil.example'), stored, opts2), /wrong origin/);
-    assert.throws(() => webauthn.verifyAssertion(a.get('other', opts.origin), stored, opts2), /challenge/);
-    assert.throws(() => webauthn.verifyAssertion(a.get('c2', opts.origin, { flags: 0x01 }), stored, opts2), /verify the user/);
-    assert.throws(() => webauthn.verifyAssertion(a.get('c2', opts.origin), stored, { ...opts2, rpId: 'other.example' }), /another site/);
-    const forged = { ...a.get('c2', opts.origin), signature: b64u(crypto.randomBytes(70)) };
-    assert.throws(() => webauthn.verifyAssertion(forged, stored, opts2));
-    assert.throws(() => webauthn.verifyRegistration(a.create('c1', opts.origin), { ...opts, challenge: 'c9' }), /challenge/);
-  }
-});
-
-test('a sign counter that goes back is refused', () => {
-  const a = authenticator('es256', { rpId: 'x.test', counter: 5 });
-  const o = { challenge: 'c', origin: 'https://x.test', rpId: 'x.test' };
-  const reg = webauthn.verifyRegistration(a.create('c', o.origin), o);
-  const stored = { public_key: reg.publicKey, alg: reg.alg, sign_count: 5 };
-  assert.strictEqual(webauthn.verifyAssertion(a.get('c', o.origin), stored, o), 6);
-  assert.throws(() => webauthn.verifyAssertion(a.get('c', o.origin, { step: -2 }), { ...stored, sign_count: 6 }, o), /counter/);
-});
-
-test('CBOR: bad input throws instead of reading past the end', () => {
-  assert.throws(() => webauthn.cbor(Buffer.from([0x5a, 0xff, 0xff, 0xff, 0xff])), /ends early/);
-  assert.throws(() => webauthn.cbor(Buffer.from([0x9f])), /indefinite/);
-  assert.deepStrictEqual(webauthn.cbor(enc(new Map([[1, 'a'], [-2, Buffer.from([1])]])))[0], new Map([[1, 'a'], [-2, Buffer.from([1])]]));
-});
+// The WebAuthn checks themselves are keeperkit's, and tested there.
 
 test('the dashboard: add a passkey, log in with it, remove it', async () => {
   const { db } = freshDb();
-  auth.setPassword(db, 'admin', 'a long enough password');
-  const server = createServer({ db, secureCookies: false });
+  await auth.setPassword(db, 'admin', 'a long enough password');
+  let clock = Date.now();
+  const server = createServer({ db, secureCookies: false, now: () => clock });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (p, body, cookie) => fetch(`${base}${p}`, { method: 'POST', redirect: 'manual',
@@ -140,8 +108,9 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
     const del = await fetch(`${base}/settings/passkeys/${id}/delete`, { method: 'POST', redirect: 'manual',
       headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `_csrf=${encodeURIComponent(csrf)}` });
     assert.strictEqual(del.status, 303);
+    clock += 2000;   // the unknown passkey was a wrong try: the next waits a second
     const get3 = await (await post('/login/passkey/options', {})).json();
-    assert.strictEqual((await post('/login/passkey', a.get(get3.challenge, base))).status, 401);
+    assert.strictEqual((await post('/login/passkey', a.get(get3.challenge, base))).status, 401, 'a removed passkey');
   } finally {
     await new Promise((r) => server.close(r));
   }

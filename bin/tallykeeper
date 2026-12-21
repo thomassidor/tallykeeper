@@ -68,7 +68,6 @@ const USAGE = `usage: tallykeeper <command>
         [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
         [--insecure-cookies] [--demo]
   admin set-password [--username admin]   (reads the password from stdin when piped)
-  admin hash-password                      print a hash for TK_ADMIN_PASSWORD_HASH
   site add <domain> | site list | site remove <domain>
   token add <name> [--scope read|annotate] | token list | token remove <id>
                                            API tokens: read the stats API, or add annotations
@@ -86,8 +85,9 @@ the one in use is more than a month old (checked daily). --backups N writes a
 copy to <data>/backups each day and keeps the newest N. Copies hold no salt,
 logins, tokens, share links or alert webhook.
 For deployments: TK_SITES=a.com,b.org adds missing sites at start (never
-removes any); TK_ADMIN_PASSWORD_HASH (from hash-password) sets the login of
-TK_ADMIN_USERNAME (default admin).`;
+removes any). While no admin has a password, serve prints a setup code in its
+log: sign in with it once and choose the password of TK_ADMIN_USERNAME
+(default admin).`;
 
 async function main() {
   const [cmd, sub, arg] = args;
@@ -110,10 +110,10 @@ async function main() {
       const added = require('../lib/sites').ensureSites(db, env.TK_SITES.split(',').map((s) => s.trim()).filter(Boolean));
       if (added.length) console.log(`Added site(s) from TK_SITES: ${added.join(', ')}`);
     }
-    if (env.TK_ADMIN_PASSWORD_HASH) {
-      const user = env.TK_ADMIN_USERNAME || 'admin';
-      if (require('../lib/auth').setPasswordHash(db, user, env.TK_ADMIN_PASSWORD_HASH)) console.log(`Set the password of ${user} from TK_ADMIN_PASSWORD_HASH.`);
-    }
+    // The first admin: a setup code in the log, until someone has a password.
+    if (env.TK_ADMIN_PASSWORD_HASH) console.log('TK_ADMIN_PASSWORD_HASH is no longer read and can be removed: the admin keeps the password it set.');
+    const setup = await require('../lib/auth').setupCode(db, env.TK_ADMIN_USERNAME || 'admin');
+    if (setup) console.log(`No admin has a password yet. Log in once with the setup code ${setup.setupCode} (until ${setup.expiresAt}) and choose the password of ${setup.user.login}.`);
     // --geoip-update keeps a fresh copy in the data directory, next to (and
     // preferred over, once newer) the file the image was built with.
     const geoUpdate = opts['geoip-update'] || env.TK_GEOIP_UPDATE === '1';
@@ -141,16 +141,8 @@ async function main() {
     const db = openDb();
     const username = opts.username || 'admin';
     const pw = await readPassword(`New password for ${username}: `);
-    require('../lib/auth').setPassword(db, username, pw);
+    await require('../lib/auth').setPassword(db, username, pw);
     console.log(`Password set for ${username}.`);
-    return;
-  }
-
-  if (cmd === 'admin' && sub === 'hash-password') {
-    const auth = require('../lib/auth');
-    const pw = await readPassword('Password to hash: ');
-    auth.checkNewPassword(pw);
-    console.log(auth.hashPassword(pw));
     return;
   }
 

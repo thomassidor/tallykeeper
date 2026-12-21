@@ -12,8 +12,8 @@ services:
       TK_TRUST_PROXY: all
       TK_TZ: Europe/Copenhagen
       TK_SITES: example.com,example.org
-      # From `tallykeeper admin hash-password`. Keep it with your other secrets.
-      TK_ADMIN_PASSWORD_HASH: ${TK_ADMIN_PASSWORD_HASH}
+      # The first login: a setup code in the log (docker compose logs), until
+      # the admin has chosen a password.
     volumes:
       - tallykeeper-data:/data
     read_only: true

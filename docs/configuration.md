@@ -7,8 +7,7 @@
 | Command | What it does |
 |---|---|
 | `serve` | Runs the server: dashboard, tracker and API. |
-| `admin set-password` | Sets the dashboard login (12+ characters). Logins are limited to 10 tries per address (an IPv6 /64) in 15 minutes, and 30 a minute in all. |
-| `admin hash-password` | Prints a hash for `TK_ADMIN_PASSWORD_HASH`. |
+| `admin set-password` | Sets the dashboard login's password (12+ characters), and adds the login if there is none. It logs that login out everywhere. |
 | `site add <domain>`, `site list`, `site remove <domain>` | Manages sites. Removing one deletes its events. |
 | `token add <name> [--scope read\|annotate]`, `token list`, `token remove <id>` | Manages API tokens. |
 | `geoip fetch` | Downloads the DB-IP Lite country database (CC BY 4.0). Without it, countries aren't looked up. |
@@ -36,12 +35,17 @@ For deployments that can't run commands in the container:
 | Variable | What it does |
 |---|---|
 | `TK_SITES` | Comma-separated domains. Missing ones are added at start. None are ever removed; delete sites in the dashboard. |
-| `TK_ADMIN_PASSWORD_HASH` | The dashboard login, from `tallykeeper admin hash-password`. It's a scrypt hash, never the password itself. Logins survive a restart unless the hash changes. |
-| `TK_ADMIN_USERNAME` | The login's name. Default `admin`. |
+| `TK_ADMIN_USERNAME` | The first login's name. Default `admin`. |
+
+## The first login
+
+While no login has a password, `serve` prints a setup code in its log (`docker compose logs`). Enter it on the login page once, within 24 hours, and choose the password; each start prints a new one until then. `admin set-password` sets one from the command line instead. `TK_ADMIN_PASSWORD_HASH` is no longer read: a login set with it keeps its password.
+
+Wrong logins wait longer each time, per address (an IPv6 /64): 1 second, then 2, 4 … up to a minute, and after 10 in 15 minutes the address waits out the 15 minutes. Password checks take turns, 2 at a time with a short queue, so many at once are told to try again in a moment. Each browser has its own session, for 30 days; logging out ends that one, and a new password ends them all.
 
 ## Passkeys
 
-Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` and `TK_ADMIN_PASSWORD_HASH` change it without touching passkeys.
+Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` changes it without touching passkeys. Removing a passkey under *Settings* stops it logging in.
 
 Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Logins with a passkey count towards the same limits as passwords.
 

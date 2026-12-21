@@ -16,8 +16,9 @@ function setup() {
   const db = open(path.join(dir, 'tallykeeper.db'));
   addSite(db, 'example.com', 0);
   ingest(JSON.stringify({ n: 'pageview', u: 'https://example.com/' }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now: Date.now() });
-  db.prepare("INSERT INTO users (username, password_hash) VALUES ('admin', 'x')").run();
-  db.prepare("INSERT INTO sessions (token_hash, user_id, csrf, expires_at) VALUES ('t', 1, 'c', ?)").run(Date.now() + 1e6);
+  db.prepare("INSERT INTO users (name, role, login, password_hash, created_at) VALUES ('admin', 'admin', 'admin', 'x', '2026-01-01')").run();
+  db.prepare("INSERT INTO sessions (id, subject, version, csrf, created_at, expires_at) VALUES ('t', 'u1', 1, 'c', '2026-01-01', '2999-01-01')").run();
+  require('../lib/auth').createAuth(db);   // makes the setup codes' secret
   require('../lib/tokens').createToken(db, 'widget', 'read');
   require('../lib/shares').createShare(db, 1, 'client');
   require('../lib/alerts').configure(db, { url: 'https://webhook.example/secret' });
@@ -31,7 +32,7 @@ test('a backup has the events but no salt and no logins', () => {
   backup(db, file);
   const copy = new DatabaseSync(file, { readOnly: true });
   const n = (t) => copy.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
-  assert.deepStrictEqual([n('events'), n('visits'), n('sites'), n('users'), n('salts'), n('sessions'), n('api_tokens'), n('share_links'), n('settings')], [1, 1, 1, 1, 0, 0, 0, 0, 0]);
+  assert.deepStrictEqual([n('events'), n('visits'), n('sites'), n('users'), n('salts'), n('sessions'), n('tokens'), n('settings')], [1, 1, 1, 1, 0, 0, 0, 0]);
   copy.close();
   const salt = db.prepare('SELECT salt FROM salts').get().salt;
   assert.ok(!fs.readFileSync(file).includes(Buffer.from(salt)), 'the salt bytes are not left in free pages');
