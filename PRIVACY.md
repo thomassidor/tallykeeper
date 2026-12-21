@@ -50,6 +50,8 @@ On top of that, each site can have path rules in its settings: paths that aren't
 
 The tallykeeper server writes no access log.
 
+The dashboard's own logins are the one place a browser's details are kept: each logged-in session keeps its browser's user agent and when it was last used, so the admin can tell their sessions apart. Never a visitor's: visitors have no sessions. A session is deleted when it ends (logging out, a new password, or 30 days).
+
 Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
 
 ## Counting unique visitors without cookies
