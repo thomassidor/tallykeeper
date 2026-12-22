@@ -106,7 +106,7 @@ bin/tallykeeper serve                # dashboard at http://127.0.0.1:4322
 | [The API](docs/api.md) | Sending events from apps, and reading stats with a token |
 | [Configuration](docs/configuration.md) | Commands, environment variables, reverse proxies, backups |
 | [Privacy](PRIVACY.md) | What is stored and why, the visitor hash, GDPR, text for a privacy notice |
-| [App client](sdk/README.md) | `npm install tallykeeper`: a small client for sending events from Node or a browser app |
+| [App client](sdk/README.md) | A small client in one file, for sending events from Node or a browser app |
 | [Brand](brand/BRAND.md) | The mark, colours and type |
 
 ## Develop
@@ -125,7 +125,7 @@ bin/tallykeeper serve --demo          # adds a test page at /_tk/demo that track
 | `lib/queries.js`, `lib/rollup.js` | The dashboard's numbers, and daily rollups for long periods |
 | `lib/server.js`, `lib/dashboard/` | HTTP and the pages |
 | `public/script.js` | The tracker |
-| `sdk/` | The app client, published to npm as `tallykeeper` by an `sdk-v*` tag |
+| `sdk/` | The app client: one file to copy. An `sdk-v*` tag publishes it to npm, which hasn't been done yet |
 | `website/` | tallykeeper.thomassidor.com, static with no build step |
 
 ## Related projects

@@ -66,4 +66,4 @@ In a site's settings, a path rule does one of two things for matching paths:
 
 ## Apps and servers
 
-Apps send events to `POST /api/v1/event` with the site's key. See [the API](api.md#send-events-from-an-app-or-server) and the client on npm, [`tallykeeper`](../sdk/README.md).
+Apps send events to `POST /api/v1/event` with the site's key. See [the API](api.md#send-events-from-an-app-or-server) and the [app client](../sdk/README.md).

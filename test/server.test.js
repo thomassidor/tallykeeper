@@ -516,3 +516,24 @@ test('a body that is too large gets a 413, and a caller that hangs up is no erro
     await new Promise((r) => server.close(r));
   }
 });
+
+test('a request line that is no URL gets a 400, and the server goes on', async () => {
+  const net = require('node:net');
+  const { db } = freshDb();
+  const server = createServer({ db, secureCookies: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const ask = (target) => new Promise((resolve, reject) => {
+    let got = '';
+    const c = net.connect(port, '127.0.0.1', () => c.write(`GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+    c.on('data', (d) => { got += d; });
+    c.on('error', reject);
+    c.on('close', () => resolve(Number(got.split(' ')[1])));
+  });
+  try {
+    for (const target of ['//', '//[/../_tk/e', 'http://%zz/']) assert.strictEqual(await ask(target), 400, target);
+    assert.strictEqual(await ask('/healthz'), 200);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});

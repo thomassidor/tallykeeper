@@ -28,7 +28,7 @@ tallykeeper refuses browser events whose `Origin` is another site, unless they c
 
 `POST /api/v1/event` takes the same body, with `path` in place of `u` if you like, and needs the header `X-Site-Key: tk_…` from the site's settings page. These events skip the bot filter and get no browser, OS or device buckets.
 
-The [`tallykeeper` package on npm](../sdk/README.md) (`npm install tallykeeper`) is a small client for this endpoint, with no dependencies and with types, for Node and browsers.
+The [app client](../sdk/README.md) is a small client for this endpoint, for Node and browsers: one file to copy, with no dependencies and with types.
 
 ## Read the stats
 
