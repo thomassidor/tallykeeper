@@ -1,8 +1,10 @@
 # Configuration
 
+For a first installation, follow [Setting up tallykeeper](setup.md). This page has every command and setting.
+
 ## Commands
 
-`bin/tallykeeper` with no arguments lists every command and option.
+`bin/tallykeeper` with no arguments lists every command and option. In the Docker image, put `docker compose exec tallykeeper` before it: `docker compose exec tallykeeper tallykeeper site list`.
 
 | Command | What it does |
 |---|---|
@@ -12,6 +14,7 @@
 | `token add <name> [--scope read\|annotate]`, `token list`, `token remove <id>` | Manages API tokens. |
 | `geoip fetch` | Downloads the DB-IP Lite country database (CC BY 4.0). Without it, countries aren't looked up. |
 | `backup <file>` | Writes a consistent copy of the database, also while it runs. |
+| `restore <file>` | Puts such a copy back as the database. Stop the server first; it refuses while one runs. What was there before is kept as `backups/before-restore.db` in the data directory. |
 | `alerts test`, `alerts check` | Sends a test alert to the webhook, or checks for alerts now. |
 
 ## Environment
@@ -23,10 +26,11 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_DATA` | `--data` | Where the database lives. Default `./data`; `/data` in the image. |
 | `TK_HOST`, `TK_PORT` | `--host`, `--port` | Where to listen. Default `127.0.0.1:4322`; `0.0.0.0:4322` in the image. |
 | `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe: addresses or ranges such as `10.0.0.0/8`, separated by commas. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port, and `none` to ignore the header when there is no proxy. |
-| `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
+| `TK_DOMAIN` | `--domain` | The dashboard's own name, such as `stats.example.com`. With it, the log says whether `https://` and that name lead to this tallykeeper, and what is missing if they don't. The check asks only that address. |
+| `TK_TZ` | `--tz` | The dashboard's time zone, such as `Europe/Paris`. Without it, the one chosen in the dashboard counts: at the first login, or later under *Settings*. Until one is chosen, it is `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
-| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. (The salt has a file of its own, `tallykeeper-salt.db`: never back that up.) Turning this off leaves the last copies in the folder; delete them yourself. After restoring one, log in with the setup code in the server's log. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. (The salt has a file of its own, `tallykeeper-salt.db`: never back that up.) Turning this off leaves the last copies in the folder; delete them yourself. `restore` puts one back; then log in with the setup code in the server's log. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
 
@@ -34,7 +38,7 @@ For deployments that can't run commands in the container:
 
 | Variable | What it does |
 |---|---|
-| `TK_SITES` | Comma-separated domains. Missing ones are added at start. None are ever removed; delete sites in the dashboard. |
+| `TK_SITES` | Comma-separated domains or addresses. Missing ones are added at start. None are ever removed; delete sites in the dashboard. |
 | `TK_ADMIN_USERNAME` | The first login's name. Default `admin`. |
 
 ## The first login
@@ -60,7 +64,7 @@ Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to
 
 tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away. The limits on wrong logins count by the same address, so if the proxy isn't in `TK_TRUST_PROXY`, everyone shares one.
 
-[compose.example.yaml](../compose.example.yaml) publishes the port on `127.0.0.1` only, so the proxy on the same host is the only thing that can reach it and `TK_TRUST_PROXY=all` is safe. Turn off the proxy's logging for `/_tk/*` ([why](../PRIVACY.md#the-reverse-proxys-logs)).
+In [compose.yaml](../compose.yaml) only its own Caddy can reach tallykeeper. [compose.example.yaml](../compose.example.yaml) publishes the port on `127.0.0.1` only, so the proxy on the same host is the only thing that can reach it. So `TK_TRUST_PROXY=all` is safe in both. Turn off the proxy's logging for `/_tk/*` ([why](../PRIVACY.md#the-reverse-proxys-logs)).
 
 ## Alerts
 

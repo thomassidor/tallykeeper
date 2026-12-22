@@ -1,0 +1,39 @@
+# tallykeeper with Caddy in front, which gets the HTTPS certificate by itself.
+# Put the dashboard's name in a file called .env next to this one:
+#
+#   TK_DOMAIN=stats.example.com
+#
+# The name has to point at this machine, with ports 80 and 443 open and free.
+# If a web server already uses them, start from compose.example.yaml instead.
+# The guide: https://github.com/thomassidor/tallykeeper/blob/main/docs/setup.md
+name: tallykeeper
+services:
+  tallykeeper:
+    image: ghcr.io/thomassidor/tallykeeper:latest
+    restart: unless-stopped
+    environment:
+      TK_DOMAIN: ${TK_DOMAIN:?Put TK_DOMAIN=stats.example.com, with your own name, in the file .env}
+      TK_TRUST_PROXY: all # only Caddy can reach it: no port is published
+      TK_BACKUPS: 7
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${TK_DOMAIN} --to tallykeeper:4322
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

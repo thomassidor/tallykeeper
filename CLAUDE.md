@@ -18,7 +18,8 @@ tallykeeper is self-hosted, privacy- and GDPR-first web analytics for Thomas's o
 - **Scope:** websites first. The ingest API stays generic (`/api/v1/event` with a site key) so apps can send events.
 - **Stack:** Node (22.13+, 24 in Docker) with the built-in `node:sqlite` and plain `node:http`. CommonJS, tested with `node --test`. Keep dependencies minimal: `maxmind`, and `keeperkit` for the login (users, sessions, passkeys, tokens and links). Improve keeperkit rather than working around it here.
 - **Deployment:** a public Docker image on GHCR (`ghcr.io/thomassidor/tallykeeper`), built from `v*` tags and configured by env, so it works where no command can be run in the container.
-- **Ingest:** a same-origin proxy: each site proxies `/_tk/*` to tallykeeper.
+- **Setup:** `docs/setup.md` is the one path from nothing to the first visit, with `compose.yaml` (Caddy included, one setting: `TK_DOMAIN`). The README, the website and the program's messages say the same. `test/setup.sh` follows its commands in CI (`setup.yml`), so change them together.
+- **Ingest:** a same-origin proxy: each site proxies `/_tk/*` to tallykeeper. From another machine it sends the visitor's address in `X-Tk-Visitor`, believed only with a site's key in `X-Site-Key`. Loading the script from the dashboard's address is the fallback.
 - **Dashboard:** server-rendered, with a single admin login (password or passkey). The CSP is strict (`script-src 'self'`, no inline styles), with no CDN and no chart library. Charts follow the dataviz skill's reference palette.
 - **Names:** the short form is `tk` (`/_tk/`, `TK_*`, `tk_` keys, `data-tk-*`, `tallykeeper()`). There are no aliases for the project's old name; only the database file move in `lib/db.js` and `lib/migrations/005-tk-keys.sql` mention it.
 - **Docs:** README.md is the landing page; details live in `docs/`. Keep them current, short and plain, describing how things are now, not how they got there.

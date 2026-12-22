@@ -46,54 +46,41 @@ Each site forwards `/_tk/*` to tallykeeper. The tracker sends the page's path an
 
 ## Run it
 
-### With Docker
+You need a machine with [Docker](https://docs.docker.com/engine/install/) that the internet can reach, with ports 80 and 443 free, and a name for the dashboard, such as `stats.example.com`.
 
-The image is `ghcr.io/thomassidor/tallykeeper:<version>`, built from each version tag for amd64 and arm64. Start from [compose.example.yaml](compose.example.yaml):
+1. **Point the name at the machine**, with a DNS record.
+2. **Start it**, with your own name in the third line:
 
-```sh
-# put your domains in TK_SITES, then:
-docker compose up -d
-docker compose logs tallykeeper   # the setup code for the first login
-```
+   ```sh
+   mkdir tallykeeper && cd tallykeeper
+   curl -fsSLO https://raw.githubusercontent.com/thomassidor/tallykeeper/main/compose.yaml
+   echo "TK_DOMAIN=stats.example.com" > .env
+   docker compose up -d
+   ```
 
-On the login page, enter the setup code once and choose the admin's password.
+3. **Find the setup code** with `docker compose logs tallykeeper`. The log also says whether the address works yet, and what is missing if it doesn't.
+4. **Choose a password:** open the address and enter the code.
 
-### From source
-
-You need Node 22.13 or newer.
-
-```sh
-npm ci
-bin/tallykeeper admin set-password
-bin/tallykeeper site add example.com
-bin/tallykeeper geoip fetch          # optional: country lookup
-bin/tallykeeper serve                # dashboard at http://127.0.0.1:4322
-```
-
-[Configuration](docs/configuration.md) has every command and setting.
+HTTPS is taken care of: [compose.yaml](compose.yaml) runs Caddy in front, which gets the certificate by itself.
 
 ## Track a site
 
-1. Forward `/_tk/*` on the site to tallykeeper. With Caddy:
-
-   ```caddy
-   handle /_tk/* {
-   	log_skip
-   	reverse_proxy 127.0.0.1:4380
-   }
-   ```
-
-2. Add the snippet to every page:
+5. **Add your site** in the dashboard. It shows the next two things filled in for you.
+6. **Connect the site:** forward `/_tk/*` on it to tallykeeper, and add the snippet to every page:
 
    ```html
    <script defer src="/_tk/script.js" data-outbound data-downloads></script>
    ```
 
-3. Track custom events with an attribute, or with `tallykeeper('Signup', { plan: 'pro' })`:
+7. **Visit your site.** The dashboard says when the first visit is counted, and *Check my site* says what is missing if it isn't.
 
-   ```html
-   <button data-tk-event="Signup" data-tk-prop-plan="pro">Sign up</button>
-   ```
+**[The full guide](docs/setup.md)** has what you should see at each step and what to do when it goes wrong, how to update, back up and restore, and how to run it behind your own web server or without Docker.
+
+To count more than page views, track custom events with an attribute, or with `tallykeeper('Signup', { plan: 'pro' })`:
+
+```html
+<button data-tk-event="Signup" data-tk-prop-plan="pro">Sign up</button>
+```
 
 [Tracking a site](docs/tracking.md) explains every option.
 
@@ -101,10 +88,11 @@ bin/tallykeeper serve                # dashboard at http://127.0.0.1:4322
 
 | | |
 |---|---|
+| [Setting it up](docs/setup.md) | Every step, what can go wrong, updating, backups, other ways to install |
 | [Tracking a site](docs/tracking.md) | The proxy, the snippet's options, custom events, path rules |
 | [The dashboard](docs/dashboard.md) | What the numbers mean; filters, goals, funnels, annotations, export, share links, live feeds |
 | [The API](docs/api.md) | Sending events from apps, and reading stats with a token |
-| [Configuration](docs/configuration.md) | Commands, environment variables, reverse proxies, backups |
+| [Configuration](docs/configuration.md) | Every command and setting |
 | [Privacy](PRIVACY.md) | What is stored and why, the visitor hash, GDPR, text for a privacy notice |
 | [App client](sdk/README.md) | A small client in one file, for sending events from Node or a browser app |
 | [Brand](brand/BRAND.md) | The mark, colours and type |

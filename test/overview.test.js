@@ -110,7 +110,7 @@ test('the start page renders cards, notices and links', () => {
   assert.match(page, /<polyline class="line" points="/);
   assert.ok(!/style=/.test(page), 'no inline styles: the CSP forbids them');
   const empty = sitesPage({ ov: ov(db, []), csrf: 'x' }).html;
-  assert.match(empty, /No sites yet/);
+  assert.match(empty, /Add the first site/);
   assert.ok(!/sitecard/.test(empty));
 });
 

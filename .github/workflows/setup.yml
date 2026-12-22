@@ -1,0 +1,18 @@
+# Follows docs/setup.md from an empty folder with Docker: see test/setup.sh.
+name: setup
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ghcr.io/thomassidor/tallykeeper:latest .
+      - name: What uses ports 80 and 443 on the runner
+        run: sudo ss -ltnp '( sport = :80 or sport = :443 )'
+      - run: test/setup.sh

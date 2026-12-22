@@ -1,19 +1,19 @@
-# An example of running tallykeeper with Docker compose behind a reverse proxy
-# (Caddy) on the same host. The port is published on 127.0.0.1 only, so the
-# proxy is the only thing that can reach it, and tallykeeper may trust the
-# X-Forwarded-For header it sets.
+# tallykeeper behind a web server (Caddy, nginx) that already runs on the same
+# machine. Without one, use compose.yaml, which brings its own.
+# The port is published on 127.0.0.1 only, so that web server is the only thing
+# that can reach it, and tallykeeper may trust the X-Forwarded-For it sets.
+# The guide: https://github.com/thomassidor/tallykeeper/blob/main/docs/setup.md#with-your-own-web-server
 services:
   tallykeeper:
-    image: ghcr.io/thomassidor/tallykeeper:0.12.0
+    image: ghcr.io/thomassidor/tallykeeper:latest
     restart: unless-stopped
     ports:
       - "127.0.0.1:4380:4322"
     environment:
+      TK_DOMAIN: ${TK_DOMAIN:-} # the dashboard's name, from the file .env
       TK_TRUST_PROXY: all
-      TK_TZ: Europe/Copenhagen
-      TK_SITES: example.com,example.org
-      # The first login: a setup code in the log (docker compose logs), until
-      # the admin has chosen a password.
+      TK_BACKUPS: 7
+      # TK_SITES: example.com,example.org   # sites can also be added here
     volumes:
       - tallykeeper-data:/data
     read_only: true
