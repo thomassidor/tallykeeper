@@ -22,7 +22,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 |---|---|---|
 | `TK_DATA` | `--data` | Where the database lives. Default `./data`; `/data` in the image. |
 | `TK_HOST`, `TK_PORT` | `--host`, `--port` | Where to listen. Default `127.0.0.1:4322`; `0.0.0.0:4322` in the image. |
-| `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port. |
+| `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port, and `none` to ignore the header when there is no proxy. |
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
