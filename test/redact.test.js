@@ -54,3 +54,41 @@ test('ingest stores redacted paths, props and UTM tags, and applies the site\'s 
     { path: '/u/*', utm_campaign: ':email', props: JSON.stringify({ path: '/u/*', email: ':redacted' }) },
   ]);
 });
+
+test('personal data is found inside a segment or value too, and names people write are left alone', () => {
+  const cases = {
+    '/files/3f2504e0-4f89-11d3-9a0c-0305e82c3301.pdf': '/files/:id.pdf',
+    '/reset-3f2504e0-4f89-11d3-9a0c-0305e82c3301': '/reset-:id',
+    '/a-9f8e7d6c5b4a3928': '/a-:id',
+    '/order-1234567890': '/order-:number',
+    '/call/45123456': '/call/:number', // 8 digits, but not a date
+    '/login/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U': '/login/:token',
+    '/unsub/søren@example.com': '/unsub/:email',
+    '/unsub/jane@blåbær.dk': '/unsub/:email',
+  };
+  for (const [from, to] of Object.entries(cases)) {
+    assert.strictEqual(redactPath(from), to);
+    assert.strictEqual(redactPath(to), to, 'a second time changes nothing');
+  }
+  for (const p of ['/post-20261214', '/IMG_20261214_123456.jpg', '/Annual-Report-2024-Final.pdf', '/iPhone-15-Pro-Max-2024-Review', '/Holiday-Photo-1024x768.jpg', '/pkg@1.2.34']) {
+    assert.strictEqual(redactPath(p), p);
+  }
+  assert.strictEqual(redactValue('call +4512345678 now'), 'call :number now');
+  assert.deepStrictEqual(redactProps({ ref: 4512345678, day: 20261214, n: 42, ratio: 0.123456789 }), { ref: ':number', day: 20261214, n: 42, ratio: 0.123456789 });
+});
+
+test('a value is redacted before it is cut to length, and a bad escape hides nothing', () => {
+  const { db } = freshDb();
+  const ctx = { db, geo: null, ip: '203.0.113.7', ua: FIREFOX, now: Date.UTC(2026, 11, 14, 12) };
+  const long = `${'y'.repeat(85)} jane@example.com`;
+  ingest(JSON.stringify({ n: 'x', u: `https://example.com/unsub/jane%40example.com/%ff?utm_source=${encodeURIComponent(long)}`, p: { note: long } }), ctx);
+  const row = db.prepare('SELECT path, utm_source, props FROM events').get();
+  assert.deepStrictEqual({ ...row }, { path: '/unsub/:email/%ff', utm_source: `${'y'.repeat(85)} :email`, props: JSON.stringify({ note: `${'y'.repeat(85)} :email` }) });
+});
+
+test('/admin/* also keeps out /admin/ itself, but not /administration', () => {
+  const rules = [{ kind: 'exclude', match: '/admin/*' }];
+  assert.strictEqual(applyPathRules('/admin', rules).excluded, true); // how /admin/ is stored
+  assert.strictEqual(applyPathRules('/administration', rules).excluded, false);
+  assert.strictEqual(applyPathRules('/u', [{ kind: 'mask', match: '/u/*' }]).path, '/u');
+});

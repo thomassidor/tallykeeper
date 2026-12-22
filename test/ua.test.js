@@ -33,3 +33,12 @@ test('drops AI crawlers, automation and anything that is not a browser user agen
   assert.ok(isBot('meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)'));
   assert.ok(isBot('SomeCustomClient/1.0 (made by someone)'));
 });
+
+test('people on a CUBOT phone or in Telegram\'s browser are not bots', () => {
+  const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  assert.strictEqual(isBot(`Mozilla/5.0 (Linux; Android 10; CUBOT X30) ${chrome}`), false);
+  assert.strictEqual(isBot(`Mozilla/5.0 (Linux; Android 14; K) ${chrome} Telegram-Android/11.4.2 (Samsung SM-S911B; Android 14; SDK 34; HIGH)`), false);
+  assert.strictEqual(isBot('TelegramBot (like TwitterBot)'), true);
+  assert.strictEqual(isBot('Mozilla/5.0 (compatible; TelegramBot/1.0; +https://telegram.org)'), true);
+  assert.strictEqual(isBot('Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)'), true);
+});
