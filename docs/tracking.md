@@ -21,7 +21,7 @@ Put this on every page:
 <script defer src="/_tk/script.js" data-outbound data-downloads></script>
 ```
 
-It sends a page view on load and on every client-side navigation, and the time in use and scroll depth when the page is hidden or left. A page that the browser loads ahead counts once it is shown. Every attribute is optional:
+It sends a page view on load and on every client-side navigation, and the time in use and scroll depth when the page is hidden or left. A page that the browser loads ahead counts once it is shown, and one it kept in memory counts again when the visitor goes back to it. Every attribute is optional:
 
 | Attribute | What it does |
 |---|---|

@@ -144,3 +144,19 @@ test('the snippet twice on a page counts once, but two sites count one each', ()
   assert.strictEqual(again({}).length, 0);
   assert.strictEqual(again({ 'data-domain': 'other.org' }).length, 1);
 });
+
+test('going back to a page kept in memory views it again', () => {
+  let clock = 1e6;
+  const sent = run('https://example.com/a', {}, 'https://ref.test/', {}, { Date: { now: () => clock } });
+  sent.fire('pageshow', { persisted: false }); // the first load
+  clock += 5e3;
+  sent.fire('pagehide');
+  sent.document.hidden = true; sent.fire('visibilitychange');
+  clock += 3600e3;
+  sent.document.hidden = false; sent.fire('visibilitychange');
+  sent.fire('pageshow', { persisted: true });
+  clock += 2e3;
+  sent.fire('pagehide');
+  assert.deepStrictEqual(sent.map((x) => [x.body.n, x.body.e]), [['pageview', undefined], ['engagement', 5e3], ['pageview', undefined], ['engagement', 2e3]]);
+  assert.strictEqual(sent[2].body.r, undefined, 'the referrer came with the first view');
+});

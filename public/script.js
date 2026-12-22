@@ -146,13 +146,19 @@
 
   // A not-found page (data-404 on its snippet) sends a '404' event with the
   // path instead of a page view, so broken links don't count as pages.
-  var start = safe(function () {
-    started = true; shown = !d.hidden;
+  function opened() {
+    shown = !d.hidden; lastPath = null;
     if (s.hasAttribute('data-404')) { lastPath = l.pathname; send('404', { path: l.pathname }); }
     else pageview();
+  }
+  var start = safe(function () {
+    started = true;
+    opened();
     for (var i = 0; i < queued.length; i++) api(queued[i][0], queued[i][1]);
   });
   // A page the browser loads ahead counts once it is shown, if ever.
   if (d.prerendering) d.addEventListener('prerenderingchange', start, { once: true });
   else start();
+  // Back or Forward to a page the browser kept in memory: it is viewed again.
+  w.addEventListener('pageshow', safe(function (e) { if (e.persisted) opened(); }));
 })();
