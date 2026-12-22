@@ -478,8 +478,8 @@ test('removing a site revokes its share links and live feeds, so a new site with
   const { db, sites } = freshDb(['old.example']);
   const shares = require('../lib/shares');
   const link = shares.createShare(db, sites[0].id, 'client');
-  const feed = shares.createShare(db, sites[0].id, 'tv', Date.now(), 'live');
-  const all = shares.createShare(db, null, 'everything', Date.now(), 'live');
+  const feed = shares.createShare(db, sites[0].id, 'tv', 'live');
+  const all = shares.createShare(db, null, 'everything', 'live');
   assert.strictEqual(shares.siteForShare(db, link).domain, 'old.example');
   require('../lib/sites').removeSite(db, 'old.example');
   const again = require('../lib/sites').addSite(db, 'new.example', 0);
