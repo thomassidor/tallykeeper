@@ -123,6 +123,8 @@ test('migration 17 moves logins, passkeys, tokens and links to keeperkit, and th
 
   const { users } = require('../lib/auth').createAuth(db, { secureCookies: false });
   assert.strictEqual((await users.signInWithPassword('admin', 'a long enough password')).id, 3, 'the password carries over');
+  assert.match(db.prepare('SELECT password_hash FROM users').get().password_hash, /^scrypt:32768:8:3:/, 'its hash is made again, stronger');
+  assert.strictEqual((await users.signInWithPassword('admin', 'a long enough password')).id, 3, 'and still works');
   assert.strictEqual(require('../lib/tokens').checkToken(db, `Bearer ${api}`, 'read').name, 'widget');
   assert.strictEqual(require('../lib/tokens').listTokens(db)[0].created_at, 1000);
   assert.strictEqual(require('../lib/shares').siteForShare(db, share).domain, 'example.com');

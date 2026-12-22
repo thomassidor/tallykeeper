@@ -52,6 +52,8 @@ The tallykeeper server writes no access log.
 
 The dashboard's own logins are the one place a browser's details are kept: each logged-in session keeps its browser's user agent and when it was last used, so the admin can tell their sessions apart. Never a visitor's: visitors have no sessions. A session is deleted when it ends (logging out, a new password, or 30 days).
 
+Logging in sets two cookies in the admin's browser, and never in a visitor's: the session, and one that says this browser has logged in before, so that a stranger guessing at the password can't hold the admin up. The second lasts a year, holds random characters, an expiry time and a signature, no name, and signs nobody in. To limit guessing, the server also remembers the addresses that log in or try to. That is in memory only, never on disk, and gone at a restart.
+
 Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
 
 ## Counting unique visitors without cookies

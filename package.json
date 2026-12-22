@@ -1,6 +1,6 @@
 {
   "name": "tallykeeper",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Privacy- and GDPR-first web analytics: no cookies, no personal data, no consent banner.",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -16,7 +16,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.9.0.tar.gz",
+    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.10.0.tar.gz",
     "maxmind": "^5.1.1"
   }
 }

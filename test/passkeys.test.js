@@ -97,6 +97,7 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
     const ok = await post('/login/passkey', a.get(get.challenge, base));
     assert.strictEqual(ok.status, 200);
     const newCookie = ok.headers.get('set-cookie').split(';')[0];
+    assert.match(ok.headers.getSetCookie()[1], /^tk_known=/, 'the browser is known for a password login too');
     assert.strictEqual((await fetch(`${base}/`, { headers: { Cookie: newCookie }, redirect: 'manual' })).status, 200);
     assert.strictEqual((await post('/login/passkey', a.get(get.challenge, base))).status, 400, 'no replay');
     const other = authenticator('es256', { rpId: '127.0.0.1' });

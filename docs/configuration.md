@@ -41,17 +41,24 @@ For deployments that can't run commands in the container:
 
 While no login has a password, `serve` prints a setup code in its log (`docker compose logs`). Enter it on the login page once, within 24 hours, and choose the password; each start prints a new one until then. `admin set-password` sets one from the command line instead. `TK_ADMIN_PASSWORD_HASH` is no longer read: a login set with it keeps its password.
 
-Wrong logins wait longer each time, per address (an IPv6 /64): 1 second, then 2, 4 … up to a minute, and after 10 in 15 minutes the address waits out the 15 minutes. Password checks take turns, 2 at a time with a short queue, so many at once are told to try again in a moment. Each browser has its own session, for 30 days; logging out ends that one, and a new password ends them all.
+Wrong logins are limited in two ways:
+
+- **By address** (an IPv6 /64): each one makes the next wait longer, 1 second, then 2, 4 … up to a minute, and after 10 in 15 minutes the address waits out the 15 minutes.
+- **By login name:** after 20 wrong passwords, wherever they come from, there is one more try every 30 seconds. A login is never locked, and a browser or address that has logged in to it before has its own tries, so strangers don't hold it up. The browser is known by a cookie that lasts a year.
+
+Passwords are kept as scrypt hashes (N=2^15, r=8, p=3). One made with weaker settings keeps working, and is made again at the next login. A check takes 32 MiB of memory and about half a second on a small NAS. Checks take turns, 2 at a time with a short queue, so many at once are told to try again in a moment.
+
+Each browser has its own session, for 30 days; logging out ends that one, and a new password ends them all.
 
 ## Passkeys
 
 Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` changes it without touching passkeys. Removing a passkey under *Settings* stops it logging in.
 
-Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Logins with a passkey count towards the same limits as passwords.
+Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Passkeys can't be guessed, so wrong passwords don't hold them up; passkeys that don't work are limited by address, apart from passwords.
 
 ## Behind a reverse proxy
 
-tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away.
+tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away. The limits on wrong logins count by the same address, so if the proxy isn't in `TK_TRUST_PROXY`, everyone shares one.
 
 [compose.example.yaml](../compose.example.yaml) publishes the port on `127.0.0.1` only, so the proxy on the same host is the only thing that can reach it and `TK_TRUST_PROXY=all` is safe. Turn off the proxy's logging for `/_tk/*` ([why](../PRIVACY.md#the-reverse-proxys-logs)).
 
