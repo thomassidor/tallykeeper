@@ -28,7 +28,7 @@ test('rotate keeps only today\'s salt', () => {
   const { db } = freshDb();
   saltFor(db, DAY1);
   assert.strictEqual(rotate(db, DAY2), 1);
-  const days = db.prepare('SELECT day FROM salts').all().map((r) => r.day);
+  const days = db.prepare('SELECT day FROM salt.salts').all().map((r) => r.day);
   assert.deepStrictEqual(days, [dayKey(DAY2)]);
 });
 
@@ -42,9 +42,32 @@ test('yesterday\'s salt is gone from the database file and its log, not only fro
   const db = open(file);
   const now = Date.UTC(2026, 11, 13, 10);
   const salt = saltFor(db, now);
-  const holds = () => ['', '-wal'].some((x) => fs.existsSync(file + x) && fs.readFileSync(file + x).includes(salt));
+  const holds = (which = () => true) => fs.readdirSync(dir).filter(which).some((f) => fs.readFileSync(path.join(dir, f)).includes(salt));
   assert.ok(holds(), 'today\'s is there');
+  assert.ok(!holds((f) => !f.startsWith('tallykeeper-salt.db')), 'but not in the database, so not in a copy of it');
   runJobs(db, now + 864e5);
   assert.ok(!holds());
+  db.close();
+});
+
+test('a salt in the database itself, from before 0.12.0, moves out and the day\'s visitors stay the same', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { open } = require('../lib/db');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tk-salt-'));
+  const file = path.join(dir, 'tallykeeper.db');
+  const now = Date.UTC(2026, 11, 13, 10);
+  let db = open(file);
+  const salt = Buffer.alloc(32, 'old salt');
+  db.prepare('INSERT INTO main.salts (day, salt) VALUES (?, ?)').run(dayKey(now), salt);
+  db.exec('PRAGMA user_version = 17');
+  db.close();
+  db = open(file);
+  assert.deepStrictEqual(saltFor(db, now), salt);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM main.salts').get().n, 0);
+  for (const f of ['tallykeeper.db', 'tallykeeper.db-wal']) assert.ok(!fs.readFileSync(path.join(dir, f)).includes(salt), f);
+  db.close();
+  db = open(file);
+  assert.deepStrictEqual(saltFor(db, now), salt, 'and it lasts through a restart');
   db.close();
 });

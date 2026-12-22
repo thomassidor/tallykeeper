@@ -162,7 +162,7 @@ test('retention deletes old events and old salts', () => {
   db.prepare('UPDATE sites SET retention_days = 1 WHERE id = ?').run(sites[0].id);
   const r = runJobs(db, NOW + 86400e3 + 3600e3 + 1);
   assert.strictEqual(r.events, 7);
-  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salts').get().n, 1);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salt.salts').get().n, 1);
 });
 
 test('live visitors: an event in the last 5 minutes', () => {

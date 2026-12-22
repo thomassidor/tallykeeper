@@ -27,14 +27,14 @@ function setup() {
 
 test('a backup has the events but no salt and no logins', () => {
   const { dir, db } = setup();
-  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salts').get().n, 1);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM salt.salts').get().n, 1);
   const file = path.join(dir, 'copy.db');
   backup(db, file);
   const copy = new DatabaseSync(file, { readOnly: true });
   const n = (t) => copy.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
   assert.deepStrictEqual([n('events'), n('visits'), n('sites'), n('users') + n('passkeys'), n('salts'), n('sessions'), n('tokens'), n('settings')], [1, 1, 1, 0, 0, 0, 0, 0]);
   copy.close();
-  const salt = db.prepare('SELECT salt FROM salts').get().salt;
+  const salt = db.prepare('SELECT salt FROM salt.salts').get().salt;
   assert.ok(!fs.readFileSync(file).includes(Buffer.from(salt)), 'the salt bytes are not left in free pages');
 });
 
