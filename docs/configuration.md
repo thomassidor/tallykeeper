@@ -22,7 +22,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 |---|---|---|
 | `TK_DATA` | `--data` | Where the database lives. Default `./data`; `/data` in the image. |
 | `TK_HOST`, `TK_PORT` | `--host`, `--port` | Where to listen. Default `127.0.0.1:4322`; `0.0.0.0:4322` in the image. |
-| `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port, and `none` to ignore the header when there is no proxy. |
+| `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe: addresses or ranges such as `10.0.0.0/8`, separated by commas. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port, and `none` to ignore the header when there is no proxy. |
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
@@ -39,7 +39,7 @@ For deployments that can't run commands in the container:
 
 ## The first login
 
-While no login has a password, `serve` prints a setup code in its log (`docker compose logs`). Enter it on the login page once, within 24 hours, and choose the password; each start prints a new one until then. `admin set-password` sets one from the command line instead. `TK_ADMIN_PASSWORD_HASH` is no longer read: a login set with it keeps its password.
+While no login has a password, `serve` prints a setup code in its log (`docker compose logs`). Enter it on the login page once, within 24 hours, and choose the password; each start prints a new one until then. `admin set-password` sets one from the command line instead.
 
 Wrong logins are limited in two ways:
 
@@ -74,7 +74,7 @@ For a webhook that reads only its address, put `{text}` in it: tallykeeper puts 
 https://webhook.homey.app/<homey-id>/tallykeeper?tag={text}
 ```
 
-Backups leave the webhook out. Before 0.8.0 it was set by `TK_ALERT_WEBHOOK`; a server that still has it copies it into the settings once at start, and doesn't read it after that.
+Backups leave the webhook out.
 
 ## Retention
 

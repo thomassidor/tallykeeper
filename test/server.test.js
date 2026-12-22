@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createServer, clientIp, rateKey } = require('../lib/server');
+const { createServer } = require('../lib/server');
 const auth = require('../lib/auth');
 const { freshDb, listen, FIREFOX } = require('./helpers');
 
@@ -84,11 +84,28 @@ test('the dashboard needs a login and a CSRF token', async () => {
   } finally { await t.close(); }
 });
 
-test('X-Forwarded-For is only trusted from the proxy', () => {
-  const req = (remote, xff) => ({ socket: { remoteAddress: remote }, headers: xff ? { 'x-forwarded-for': xff } : {} });
-  assert.strictEqual(clientIp(req('127.0.0.1', '1.1.1.1, 9.9.9.9'), ['127.0.0.1']), '9.9.9.9');
-  assert.strictEqual(clientIp(req('203.0.113.1', '9.9.9.9'), ['127.0.0.1']), '203.0.113.1');
-  assert.strictEqual(clientIp(req('172.18.0.1', '9.9.9.9'), 'all'), '9.9.9.9');
+test('events count by the address the trusted proxy saw, and are limited per IPv6 /64', async () => {
+  const send = (t, xff) => fetch(`${t.base}/_tk/e`, {
+    method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': xff }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }),
+  }).then((r) => r.status);
+  const visitors = (t) => t.db.prepare('SELECT COUNT(DISTINCT visitor) AS n FROM events').get().n;
+  for (const trustProxy of ['all', ['127.0.0.0/8']]) {
+    const t = await start({ trustProxy });
+    try {
+      for (const xff of ['9.9.9.9', '1.1.1.1, 9.9.9.9', '9.9.9.9:4431']) assert.strictEqual(await send(t, xff), 202);
+      assert.strictEqual(visitors(t), 1, 'what the caller wrote before it, and a port, make no new visitor');
+      await send(t, '9.9.9.8');
+      assert.strictEqual(visitors(t), 2);
+    } finally { await t.close(); }
+  }
+  const t = await start({ trustProxy: ['203.0.113.1'], ingestPerMinute: 1 });
+  try {
+    assert.deepStrictEqual([await send(t, '9.9.9.9'), await send(t, '9.9.9.8')], [202, 429], 'the header counts only from a trusted proxy');
+  } finally { await t.close(); }
+  const six = await start({ ingestPerMinute: 1 });
+  try {
+    assert.deepStrictEqual([await send(six, '2001:db8:1:2::1'), await send(six, '2001:DB8:1:2:ffff::2'), await send(six, '2001:db8:1:3::1')], [202, 429, 202]);
+  } finally { await six.close(); }
 });
 
 test('CSV export: the dashboard view as counts, logged in only, formulas defused', async () => {
@@ -258,16 +275,6 @@ test('annotations: added by an annotate token or in settings, and drawn on the c
     assert.strictEqual((await d.post(`/sites/example.com/annotations/${id}/delete`, {})).status, 303);
     assert.strictEqual(t.db.prepare('SELECT COUNT(*) AS n FROM annotations').get().n, 2);
   } finally { await t.close(); }
-});
-
-test('rate limits count an IPv6 address by its /64', () => {
-  assert.strictEqual(rateKey('203.0.113.7'), '203.0.113.7');
-  assert.strictEqual(rateKey('::ffff:203.0.113.7'), '203.0.113.7');
-  assert.strictEqual(rateKey('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64');
-  assert.strictEqual(rateKey('2001:DB8:1:2:bbbb:cccc:dddd:eeee'), '2001:db8:1:2::/64');
-  assert.strictEqual(rateKey('2001:db8::1'), '2001:db8:0:0::/64');
-  assert.strictEqual(rateKey('::1'), '0:0:0:0::/64');
-  assert.strictEqual(rateKey('fe80::1%eth0'), 'fe80:0:0:0::/64');
 });
 
 test('wrong logins wait longer each time per /64, and password checks take turns', async () => {

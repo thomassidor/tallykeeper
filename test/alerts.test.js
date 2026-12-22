@@ -100,7 +100,7 @@ test('{text} in the URL gets the message, by GET, for webhooks like Homey\'s', a
   assert.ok(new URL(h.calls[1].url).searchParams.get('tag').length <= 500);
 });
 
-test('the webhook is set in the settings, checked, and taken from the old environment once', async () => {
+test('the webhook is set in the settings and checked', async () => {
   const { db } = spikeDb();
   const h = hook();
   assert.deepStrictEqual(await alerts.check(db, { now: NOW, tz: TZ, fetchImpl: h.fetchImpl }), [], 'off without a webhook');
@@ -109,12 +109,11 @@ test('the webhook is set in the settings, checked, and taken from the old enviro
   assert.throws(() => alerts.configure(db, { url: 'not a url' }), /full URL/);
   assert.throws(() => alerts.configure(db, { url: 'https://x.test/', format: 'xml' }), /format/);
 
-  const env = { TK_ALERT_WEBHOOK: 'https://webhook.homey.app/abc/tallykeeper?tag={text}', TK_DASHBOARD_URL: 'https://stats.example' };
-  assert.strictEqual(alerts.adoptEnv(db, env), true);
+  const url = 'https://webhook.homey.app/abc/tallykeeper?tag={text}';
+  alerts.configure(db, { url, baseUrl: 'https://stats.example' });
   assert.deepStrictEqual({ ...alerts.config(db), lastSent: undefined },
-    { url: env.TK_ALERT_WEBHOOK, format: 'json', baseUrl: 'https://stats.example', lastSent: undefined, lastError: null });
+    { url, format: 'json', baseUrl: 'https://stats.example', lastSent: undefined, lastError: null });
   alerts.configure(db, { url: '' });
-  assert.strictEqual(alerts.adoptEnv(db, env), false, 'only once: turning alerts off holds');
   assert.strictEqual(alerts.config(db).url, null);
   await assert.rejects(alerts.sendTest(db, { fetchImpl: h.fetchImpl }), /set a webhook first/);
 });
