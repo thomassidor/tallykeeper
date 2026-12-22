@@ -92,3 +92,10 @@ test('/admin/* also keeps out /admin/ itself, but not /administration', () => {
   assert.strictEqual(applyPathRules('/administration', rules).excluded, false);
   assert.strictEqual(applyPathRules('/u', [{ kind: 'mask', match: '/u/*' }]).path, '/u');
 });
+
+test('event and property names are redacted too', () => {
+  const { db } = freshDb();
+  ingest(JSON.stringify({ n: 'Signup jane@example.com', u: 'https://example.com/', p: { 'jane@example.com': 1, email: 'x', plan: 'pro' } }),
+    { db, geo: null, ip: '203.0.113.7', ua: FIREFOX, now: Date.UTC(2026, 11, 14, 12) });
+  assert.deepStrictEqual({ ...db.prepare('SELECT name, props FROM events').get() }, { name: 'Signup :email', props: '{":email":1,"email":":redacted","plan":"pro"}' });
+});

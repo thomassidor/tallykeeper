@@ -15,10 +15,10 @@
 `POST /_tk/e` takes JSON sent as `text/plain`, so the browser makes no CORS preflight:
 
 ```json
-{ "n": "pageview", "u": "https://example.com/path?utm_source=x", "r": "https://referrer.example/", "d": "example.com", "p": {} }
+{ "n": "pageview", "u": "https://example.com/path?utm_source=x", "r": "https://referrer.example", "d": "example.com", "p": {} }
 ```
 
-`n` is the event name, `u` the page URL, `r` the referrer, `d` the site's domain and `p` the properties.
+`n` is the event name, `u` the page URL, `r` the referring site's address, `d` the site's domain and `p` the properties.
 
 When a page is hidden or left, the tracker also sends `{ "n": "engagement", "u": …, "e": 15000, "s": 70 }`: milliseconds in use and percent scrolled. It's added to that page view, not stored as an event.
 

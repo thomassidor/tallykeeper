@@ -31,7 +31,7 @@ Each event is one row with these fields (see `lib/schema.sql`):
 
 ## Personal data sent by mistake
 
-A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it, anywhere in a path segment, UTM tag or property value (`lib/redact.js`):
+A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it, anywhere in a path segment, UTM tag, property value, or the name of an event or property (`lib/redact.js`):
 
 - an email address becomes `:email`;
 - a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number, but not a date such as 20261214) becomes `:number`;
@@ -54,7 +54,7 @@ The dashboard's own logins are the one place a browser's details are kept: each 
 
 Logging in sets two cookies in the admin's browser, and never in a visitor's: the session, and one that says this browser has logged in before, so that a stranger guessing at the password can't hold the admin up. The second lasts a year, holds random characters, an expiry time and a signature, no name, and signs nobody in. To limit guessing, the server also remembers the addresses that log in or try to. That is in memory only, never on disk, and gone at a restart.
 
-Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins (names, password hashes, passkeys or sessions), and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
+Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins (names, password hashes, passkeys or sessions), and only the newest few are kept, so an event deleted by retention is gone from them after that many days. Turning backups off leaves the last copies where they are; delete them yourself.
 
 ## Counting unique visitors without cookies
 

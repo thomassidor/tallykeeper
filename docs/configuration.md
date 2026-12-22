@@ -26,7 +26,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
-| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. After restoring one, log in with the setup code in the server's log. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. Turning this off leaves the last copies in the folder; delete them yourself. After restoring one, log in with the setup code in the server's log. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
 

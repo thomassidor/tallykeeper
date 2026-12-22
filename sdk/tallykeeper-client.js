@@ -29,7 +29,7 @@ function createClient(options = {}) {
     if (!enabled || !name) return Promise.resolve(false);
     let body;
     try {
-      body = JSON.stringify({ n: String(name).slice(0, 64), path: opts ? opts.path : undefined, p: { ...base, ...(props || {}) } });
+      body = JSON.stringify({ n: String(name), path: opts ? opts.path : undefined, p: { ...base, ...(props || {}) } });
     } catch (err) { // props that JSON can't hold, such as a BigInt or a circular object
       return failed(err);
     }

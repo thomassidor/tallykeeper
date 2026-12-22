@@ -142,15 +142,17 @@ test('migration 18 redacts inside what was stored before, and the rollups are ma
     db.prepare("INSERT INTO events (site_id, ts, name, path, visitor, session_start, utm_source, props) VALUES (1, 1000, 'pageview', ?, ?, 1000, 'to 4512345678', '{\"ref\":4512345678,\"plan\":\"pro\"}')").run(p, Buffer.from(v));
     db.prepare("INSERT INTO visits (site_id, visitor, start, last, pageviews, events, entry_path, exit_path) VALUES (1, ?, 1000, 1000, 1, 1, ?, ?)").run(Buffer.from(v), p, p);
   }
+  db.prepare("INSERT INTO events (site_id, ts, name, path, visitor, session_start) VALUES (1, 2000, 'Paid 4512345678', '/', ?, 1000)").run(Buffer.from('a'));
   rollup.ensure(db, 1, 0, 864e5);
   assert.strictEqual(rollup.list(db, 1, 'path', 0, 864e5).length, 2);
   db.exec('PRAGMA user_version = 17');
   db.close();
   db = open(file);
   assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, VERSION);
-  assert.deepStrictEqual({ ...db.prepare('SELECT DISTINCT path, utm_source, props FROM events').get() },
+  assert.deepStrictEqual({ ...db.prepare('SELECT DISTINCT path, utm_source, props FROM events WHERE name = \'pageview\'').get() },
     { path: '/order-:number', utm_source: 'to :number', props: '{"ref":":number","plan":"pro"}' });
   assert.deepStrictEqual({ ...db.prepare('SELECT DISTINCT entry_path, exit_path FROM visits').get() }, { entry_path: '/order-:number', exit_path: '/order-:number' });
+  assert.strictEqual(db.prepare('SELECT name FROM events WHERE ts = 2000').get().name, 'Paid :number');
   assert.strictEqual(rollup.ensure(db, 1, 0, 864e5), 1, 'built again');
   assert.deepStrictEqual(rollup.list(db, 1, 'path', 0, 864e5).map((r) => [r.value, r.visitors, r.count]), [['/order-:number', 2, 2]]);
   db.close();
