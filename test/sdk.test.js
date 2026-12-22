@@ -3,13 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createServer } = require('../lib/server');
 const { createClient } = require('../sdk/tallykeeper-client');
-const { freshDb } = require('./helpers');
+const { freshDb, listen } = require('./helpers');
 
 test('the SDK sends events with its key and default props, and never throws', async () => {
   const { db, sites } = freshDb();
-  const server = createServer({ db, secureCookies: false });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const endpoint = `http://127.0.0.1:${server.address().port}/`;
+  const { base, close } = await listen(createServer({ db, secureCookies: false }));
+  const endpoint = `${base}/`;
   try {
     const tk = createClient({ endpoint, siteKey: sites[0].api_key, props: { app_version: '1.6.0' } });
     assert.strictEqual(await tk.track('Device added', { driver: 'calendar' }, { path: '/devices?id=7' }), true);
@@ -36,6 +35,6 @@ test('the SDK sends events with its key and default props, and never throws', as
     assert.strictEqual(await off.track('x'), false);
     assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM events').get().n, 1);
   } finally {
-    await new Promise((r) => server.close(r));
+    await close();
   }
 });

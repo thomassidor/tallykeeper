@@ -3,13 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
-const { migrate, VERSION } = require('../lib/db');
+const os = require('node:os');
+const { migrate, open, VERSION } = require('../lib/db');
+const { dbAt } = require('./helpers');
 
 test('migration 2 backfills visits for events stored by 0.1.0', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', 'schema.sql'), 'utf8'));
-  db.exec('PRAGMA user_version = 1');
+  const db = dbAt(1);
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   const add = (v, ts, ref = null) => db.prepare("INSERT INTO events (site_id, ts, name, path, visitor, referrer) VALUES (1, ?, 'pageview', '/', ?, ?)").run(ts, Buffer.from(v), ref);
   const M = 60e3;
@@ -28,11 +27,7 @@ test('migration 2 backfills visits for events stored by 0.1.0', () => {
 });
 
 test('migration 4 merges /page/ into /page, in events, visits and goals', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON');
-  const files = ['schema.sql', 'migrations/002-visits.sql', 'migrations/003-visits-table.sql'];
-  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
-  db.exec('PRAGMA user_version = 3');
+  const db = dbAt(3);
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   for (const [ts, p] of [[0, '/blog/'], [1, '/'], [2, '//']]) {
     db.prepare("INSERT INTO events (site_id, ts, name, path, visitor, session_start) VALUES (1, ?, 'pageview', ?, x'01', ?)").run(ts, p, ts);
@@ -46,12 +41,8 @@ test('migration 4 merges /page/ into /page, in events, visits and goals', () => 
 });
 
 test('after the rename, the old database file is moved and ek_ keys become tk_', () => {
-  const os = require('node:os');
-  const { open } = require('../lib/db');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-rename-'));
-  const old = new DatabaseSync(path.join(dir, 'eventkeeper.db'));
-  old.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', 'schema.sql'), 'utf8'));
-  old.exec('PRAGMA user_version = 1');
+  const old = dbAt(1, path.join(dir, 'eventkeeper.db'));
   old.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'ek_secret', 0)").run();
   old.close();
   const db = open(path.join(dir, 'tallykeeper.db'));
@@ -61,10 +52,7 @@ test('after the rename, the old database file is moved and ek_ keys become tk_',
 });
 
 test('migration 6 redacts what was stored before', () => {
-  const db = new DatabaseSync(':memory:');
-  const files = ['schema.sql', 'migrations/002-visits.sql', 'migrations/003-visits-table.sql', 'migrations/004-trailing-slash.sql', 'migrations/005-tk-keys.sql'];
-  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
-  db.exec('PRAGMA user_version = 5');
+  const db = dbAt(5);
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   db.prepare(`INSERT INTO events (site_id, ts, name, path, visitor, session_start, utm_source, props)
               VALUES (1, 0, 'pageview', '/u/a@b.dk', x'01', 0, 'a@b.dk', '{"email":"a@b.dk","plan":"pro"}')`).run();
@@ -76,14 +64,7 @@ test('migration 6 redacts what was stored before', () => {
 });
 
 test('migration 16 keeps share links and lets a live feed have no site', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON');
-  for (const fn of ['tk_redact_path', 'tk_redact_value', 'tk_redact_props']) db.function(fn, (x) => x); // migration 6, on no rows
-  const files = ['schema.sql', ...Array.from({ length: 14 }, (_, i) => i + 2).map((n) =>
-    fs.readdirSync(path.join(__dirname, '..', 'lib', 'migrations')).find((f) => f.startsWith(String(n).padStart(3, '0'))))
-    .map((f) => `migrations/${f}`)];
-  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
-  db.exec('PRAGMA user_version = 15');
+  const db = dbAt(15);
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   db.prepare("INSERT INTO share_links (site_id, name, token_hash, created_at) VALUES (1, 'client', 'h', 5)").run();
   db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', 'migrations', '016-live-feeds.sql'), 'utf8'));
@@ -96,12 +77,7 @@ test('migration 16 keeps share links and lets a live feed have no site', () => {
 
 test('migration 17 moves logins, passkeys, tokens and links to keeperkit, and they go on working', async () => {
   const crypto = require('node:crypto');
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON');
-  for (const fn of ['tk_redact_path', 'tk_redact_value', 'tk_redact_props']) db.function(fn, (x) => x);
-  const files = ['schema.sql', ...fs.readdirSync(path.join(__dirname, '..', 'lib', 'migrations')).filter((f) => f < '017').sort().map((f) => `migrations/${f}`)];
-  for (const f of files) db.exec(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8'));
-  db.exec('PRAGMA user_version = 16');
+  const db = dbAt(16);
   db.prepare("INSERT INTO sites (domain, api_key, created_at) VALUES ('example.com', 'tk_x', 0)").run();
   // what 0.9 stored: an admin with a scrypt hash, a session, a passkey, an API token, a share link and a live feed
   const salt = crypto.randomBytes(16);
@@ -132,8 +108,6 @@ test('migration 17 moves logins, passkeys, tokens and links to keeperkit, and th
 });
 
 test('migration 18 redacts inside what was stored before, and the rollups are made again', () => {
-  const os = require('node:os');
-  const { open } = require('../lib/db');
   const rollup = require('../lib/rollup');
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-m18-')), 'tallykeeper.db');
   let db = open(file);

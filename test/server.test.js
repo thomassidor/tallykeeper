@@ -3,16 +3,19 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createServer, clientIp, rateKey } = require('../lib/server');
 const auth = require('../lib/auth');
-const { freshDb, FIREFOX } = require('./helpers');
+const { freshDb, listen, FIREFOX } = require('./helpers');
 
 async function start(opts = {}) {
   const { db, sites } = freshDb();
   await auth.setPassword(db, 'admin', 'a long enough password');
-  const server = createServer({ db, secureCookies: false, trustProxy: ['127.0.0.1', '::1'], ...opts });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  return { db, sites, server, base, close: () => new Promise((r) => server.close(r)) };
+  return { db, sites, ...await listen(createServer({ db, secureCookies: false, trustProxy: ['127.0.0.1', '::1'], ...opts })) };
 }
+
+// One page view of example.com from a browser.
+const view = (t, page = '/hello', r) => fetch(`${t.base}/_tk/e`, {
+  method: 'POST', headers: { 'Content-Type': 'text/plain', 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
+  body: JSON.stringify({ n: 'pageview', u: `https://example.com${page}`, r }),
+});
 
 async function loginCookie(base) {
   const res = await fetch(`${base}/login`, {
@@ -27,10 +30,7 @@ async function loginCookie(base) {
 test('ingest endpoint takes text/plain beacons, serves the script, and has health', async () => {
   const t = await start();
   try {
-    const res = await fetch(`${t.base}/_tk/e`, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain', 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
-      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }),
-    });
+    const res = await view(t);
     assert.strictEqual(res.status, 202);
     assert.strictEqual(res.headers.get('access-control-allow-origin'), '*');
     assert.strictEqual(t.db.prepare('SELECT path FROM events').get().path, '/hello');
@@ -94,9 +94,8 @@ test('X-Forwarded-For is only trusted from the proxy', () => {
 test('CSV export: the dashboard view as counts, logged in only, formulas defused', async () => {
   const t = await start();
   try {
-    const hit = (u) => fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u }) });
-    await hit('https://example.com/b?utm_source=%3DSUM(1)'); // lands first: the visit's source
-    await hit('https://example.com/a');
+    await view(t, '/b?utm_source=%3DSUM(1)'); // lands first: the visit's source
+    await view(t, '/a');
     const url = `${t.base}/sites/example.com/export.csv?period=today`;
     assert.strictEqual((await fetch(url, { redirect: 'manual' })).status, 303);
     const res = await fetch(url, { headers: { Cookie: await loginCookie(t.base) } });
@@ -115,7 +114,7 @@ test('CSV export: the dashboard view as counts, logged in only, formulas defused
 test('the live count is on the dashboard and at /live, for logged-in users', async () => {
   const t = await start();
   try {
-    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }) });
+    await view(t, '/');
     assert.strictEqual((await fetch(`${t.base}/sites/example.com/live`, { redirect: 'manual' })).status, 303);
     const cookie = await loginCookie(t.base);
     const live = await fetch(`${t.base}/sites/example.com/live`, { headers: { Cookie: cookie } });
@@ -192,10 +191,7 @@ test('the stats API needs a read token and returns the dashboard counts as JSON'
     const tokens = require('../lib/tokens');
     const read = tokens.createToken(t.db, 'widget', 'read');
     const annotate = tokens.createToken(t.db, 'deploy', 'annotate');
-    await fetch(`${t.base}/_tk/e`, {
-      method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
-      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }),
-    });
+    await view(t);
     const get = (p, tok) => fetch(`${t.base}${p}`, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
     assert.strictEqual((await get('/api/v1/sites')).status, 401);
     assert.strictEqual((await get('/api/v1/sites', annotate)).status, 401, 'an annotate token cannot read');
@@ -326,8 +322,7 @@ test('the dashboard sends HSTS over HTTPS only, and a malformed site URL is not 
 test('share links show one site read-only, without a login, until revoked', async () => {
   const t = await start();
   try {
-    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
-      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello', r: 'https://news.example/x' }) });
+    await view(t, '/hello', 'https://news.example/x');
     const d = await dashboard(t);
     const made = await d.post('/sites/example.com/shares', { name: 'Client' });
     assert.strictEqual(made.status, 200);
@@ -360,8 +355,7 @@ test('share links show one site read-only, without a login, until revoked', asyn
 test('a live feed answers one site\'s live count as JSON, until revoked', async () => {
   const t = await start();
   try {
-    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
-      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }) });
+    await view(t);
     const d = await dashboard(t);
     const made = await d.post('/sites/example.com/feeds', { name: 'Homey' });
     assert.strictEqual(made.status, 200);
@@ -391,8 +385,7 @@ test('a live feed answers one site\'s live count as JSON, until revoked', async 
 test('a live feed of all sites answers every site\'s count and the total', async () => {
   const t = await start();
   try {
-    await fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '198.51.100.7' },
-      body: JSON.stringify({ n: 'pageview', u: 'https://example.com/hello' }) });
+    await view(t);
     const d = await dashboard(t);
     const made = await d.post('/settings/feeds', { name: 'Homey' });
     assert.strictEqual(made.status, 200);
@@ -442,9 +435,7 @@ test('the first admin signs in with the setup code from the log and chooses a pa
   const { db } = freshDb();
   const { setupCode } = await auth.setupCode(db, 'admin');
   let clock = Date.now();
-  const server = createServer({ db, secureCookies: false, now: () => clock });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const { base, close } = await listen(createServer({ db, secureCookies: false, now: () => clock }));
   const post = (p, body, cookie) => fetch(`${base}${p}`, { method: 'POST', redirect: 'manual',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base, ...(cookie ? { Cookie: cookie } : {}) }, body: new URLSearchParams(body).toString() });
   try {
@@ -470,7 +461,7 @@ test('the first admin signs in with the setup code from the log and chooses a pa
     assert.strictEqual((await post('/login', { username: 'admin', password: 'a long enough password' })).status, 303);
     assert.doesNotMatch(await (await fetch(`${base}/login`)).text(), /setup code the server printed/);
   } finally {
-    await new Promise((r) => server.close(r));
+    await close();
   }
 });
 
@@ -492,9 +483,7 @@ test('removing a site revokes its share links and live feeds, so a new site with
 test('a body that is too large gets a 413, and a caller that hangs up is no error', async () => {
   const net = require('node:net');
   const { db } = freshDb();
-  const server = createServer({ db, secureCookies: false });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const { port } = server.address();
+  const { port, close } = await listen(createServer({ db, secureCookies: false }));
   const logged = [];
   const was = console.error;
   console.error = (...a) => logged.push(a.join(' '));
@@ -513,16 +502,14 @@ test('a body that is too large gets a 413, and a caller that hangs up is no erro
     assert.deepStrictEqual(logged, []);
   } finally {
     console.error = was;
-    await new Promise((r) => server.close(r));
+    await close();
   }
 });
 
 test('a request line that is no URL gets a 400, and the server goes on', async () => {
   const net = require('node:net');
   const { db } = freshDb();
-  const server = createServer({ db, secureCookies: false });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const { port } = server.address();
+  const { port, close } = await listen(createServer({ db, secureCookies: false }));
   const ask = (target) => new Promise((resolve, reject) => {
     let got = '';
     const c = net.connect(port, '127.0.0.1', () => c.write(`GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
@@ -534,6 +521,6 @@ test('a request line that is no URL gets a 400, and the server goes on', async (
     for (const target of ['//', '//[/../_tk/e', 'http://%zz/']) assert.strictEqual(await ask(target), 400, target);
     assert.strictEqual(await ask('/healthz'), 200);
   } finally {
-    await new Promise((r) => server.close(r));
+    await close();
   }
 });

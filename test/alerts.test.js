@@ -1,20 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { ingest } = require('../lib/ingest');
 const alerts = require('../lib/alerts');
-const { freshDb, FIREFOX } = require('./helpers');
+const { freshDb, visit: visitAt } = require('./helpers');
 
 const NOW = Date.UTC(2026, 11, 13, 10);
 const TZ = 'Europe/Copenhagen';
 const DAY = 864e5;
 
-let ipN = 0;
-function visit(db, domain, { ts = NOW, r, path = '/' } = {}) {
-  ipN++;
-  const ip = `10.${(ipN >> 16) & 255}.${(ipN >> 8) & 255}.${ipN & 255}`;
-  return ingest(JSON.stringify({ n: 'pageview', u: `https://${domain}${path}`, r }), { db, geo: null, ip, ua: FIREFOX, now: ts });
-}
+const visit = (db, domain, opts) => visitAt(db, domain, { ts: NOW, ...opts });
 
 // A fake webhook that records what it was sent, and answers with `status`.
 function hook(status = 200) {

@@ -5,18 +5,13 @@ const { ingest } = require('../lib/ingest');
 const { overview, median } = require('../lib/overview');
 const { addGoal } = require('../lib/sites');
 const { sitesPage } = require('../lib/dashboard/views');
-const { freshDb, FIREFOX } = require('./helpers');
+const { freshDb, visit: visitAt, FIREFOX } = require('./helpers');
 
 const NOW = Date.UTC(2026, 11, 13, 10); // 11:00 in Copenhagen
 const TZ = 'Europe/Copenhagen';
 const DAY = 864e5;
 
-let ipN = 0;
-function visit(db, domain, { ts = NOW, r, path = '/', n = 'pageview', p } = {}) {
-  ipN++;
-  const ip = `10.${(ipN >> 16) & 255}.${(ipN >> 8) & 255}.${ipN & 255}`;
-  return ingest(JSON.stringify({ n, u: `https://${domain}${path}`, r, p }), { db, geo: null, ip, ua: FIREFOX, now: ts });
-}
+const visit = (db, domain, opts) => visitAt(db, domain, { ts: NOW, ...opts });
 
 const ov = (db, sites, periodName = '7d', now = NOW) => overview(db, sites, { periodName, now, tz: TZ });
 
@@ -120,14 +115,10 @@ test('the start page renders cards, notices and links', () => {
 });
 
 test('not-found paths are counted by the path that was missing, also without a page', () => {
-  const { ingest } = require('../lib/ingest');
-  const { overview: ov } = require('../lib/overview');
-  const { freshDb: fresh, FIREFOX: ua } = require('./helpers');
-  const { db, sites } = fresh();
-  const now = Date.UTC(2026, 11, 13, 10);
-  const miss = (path) => ingest(JSON.stringify({ n: '404', p: { path } }), { db, geo: null, ip: '10.0.0.1', ua, now, site: sites[0] });
+  const { db, sites } = freshDb();
+  const miss = (path) => ingest(JSON.stringify({ n: '404', p: { path } }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now: NOW, site: sites[0] });
   for (const p of ['/a', '/b', '/c']) miss(p); // three different ones, once each
-  const found = () => ov(db, sites, { periodName: '7d', now: now + 1, tz: 'UTC' }).notices.filter((n) => n.kind === 'notfound').map((n) => [n.path, n.hits]);
+  const found = () => ov(db, sites).notices.filter((n) => n.kind === 'notfound').map((n) => [n.path, n.hits]);
   assert.deepStrictEqual(found(), []);
   miss('/a/'); miss('/a');
   assert.deepStrictEqual(found(), [['/a', 3]]);
