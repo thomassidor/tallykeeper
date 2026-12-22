@@ -4,7 +4,7 @@
 # X-Forwarded-For header it sets.
 services:
   tallykeeper:
-    image: ghcr.io/thomassidor/tallykeeper:0.10.0
+    image: ghcr.io/thomassidor/tallykeeper:0.10.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:4380:4322"
