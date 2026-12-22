@@ -1,9 +1,9 @@
 'use strict';
-// tallykeeper (npm): send events from an app or server to tallykeeper's
+// tallykeeper's app client: send events from an app or server to tallykeeper's
 // /api/v1/event. One file, no dependencies; Node 16+ and browsers. It never
 // throws into your app: a failed send is dropped (and passed to onError).
 //
-//   const { createClient } = require('tallykeeper');
+//   const { createClient } = require('./tallykeeper-client');
 //   const tk = createClient({ endpoint: 'https://stats.example.com', siteKey: 'tk_…',
 //                             props: { app_version: '1.6.0' } });
 //   tk.track('Device added', { driver: 'calendar' });

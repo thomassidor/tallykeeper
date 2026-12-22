@@ -2,12 +2,10 @@
 
 Sends events from an app or a server to [tallykeeper](https://github.com/thomassidor/tallykeeper), self-hosted web analytics that puts privacy first. It's one file with no dependencies, works in Node 16+ and browsers, and never throws into your app.
 
-```sh
-npm install tallykeeper
-```
+It isn't on npm yet. Copy [`tallykeeper-client.js`](tallykeeper-client.js) into your project, and [`index.d.ts`](index.d.ts) next to it as `tallykeeper-client.d.ts` for the types.
 
 ```js
-const { createClient } = require('tallykeeper');   // or: import { createClient } from 'tallykeeper'
+const { createClient } = require('./tallykeeper-client');   // or: import { createClient } from './tallykeeper-client.js'
 
 const tk = createClient({
   endpoint: 'https://stats.example.com',   // where tallykeeper runs
