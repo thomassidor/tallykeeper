@@ -3,7 +3,6 @@
 # The port is published on 127.0.0.1 only, so that web server is the only thing
 # that can reach it, and tallykeeper may trust the X-Forwarded-For it sets.
 # The guide: https://github.com/thomassidor/tallykeeper/blob/main/docs/setup.md#with-your-own-web-server
-name: tallykeeper
 services:
   tallykeeper:
     image: ghcr.io/thomassidor/tallykeeper:latest

@@ -80,6 +80,10 @@ test('the snippet with the full address loads straight from tallykeeper', async 
 test('the snippet is found however its tag is written', () => {
   assert.deepStrictEqual(findSnippet("<SCRIPT data-domain='a.example' src='/_tk/script.js?v=1' defer>"), { src: '/_tk/script.js?v=1', domain: 'a.example' });
   assert.strictEqual(findSnippet('<script src="/other/script.js"></script>'), null);
+  assert.deepStrictEqual(findSnippet('<script>a</script><!-- x --><script defer src="/_tk/script.js"></script>'), { src: '/_tk/script.js', domain: null });
+  const started = Date.now();
+  for (const odd of ['<!--', '<script ']) assert.strictEqual(findSnippet(odd.repeat(1e5)), null);
+  assert.ok(Date.now() - started < 2000, 'an odd page takes no time');
 });
 
 test('the address check: only a ping that comes in counts, and each failure has its fix', async () => {
