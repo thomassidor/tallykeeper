@@ -488,3 +488,31 @@ test('removing a site revokes its share links and live feeds, so a new site with
   assert.strictEqual(shares.feedFor(db, feed), null);
   assert.deepStrictEqual(shares.feedFor(db, all), { site: null }, 'a feed of all sites stays');
 });
+
+test('a body that is too large gets a 413, and a caller that hangs up is no error', async () => {
+  const net = require('node:net');
+  const { db } = freshDb();
+  const server = createServer({ db, secureCookies: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const logged = [];
+  const was = console.error;
+  console.error = (...a) => logged.push(a.join(' '));
+  const talk = (data, hangUp) => new Promise((resolve) => {
+    let got = '';
+    const c = net.connect(port, '127.0.0.1', () => { c.write(data); if (hangUp) setTimeout(() => c.destroy(), 50); });
+    c.on('data', (d) => { got += d; });
+    c.on('error', () => {});
+    c.on('close', () => resolve(got));
+  });
+  try {
+    const head = (n) => `POST /_tk/e HTTP/1.1\r\nHost: x\r\nContent-Length: ${n}\r\n\r\n`;
+    assert.match(await talk(head(200000) + 'x'.repeat(200000)), /^HTTP\/1\.1 413 /);
+    await talk(`${head(500)}abc`, true);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepStrictEqual(logged, []);
+  } finally {
+    console.error = was;
+    await new Promise((r) => server.close(r));
+  }
+});
