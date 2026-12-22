@@ -19,7 +19,7 @@ awk '/^### 2\./{on=1} on&&/^```$/{exit} on&&code{print} on&&/^```sh$/{code=1}' "
 cat step2.sh
 grep -q 'docker compose up -d' step2.sh || die "step 2 has no commands"
 # what only this test needs: the names, and trust in Caddy's own certificates
-mkdir tallykeeper site
+mkdir tallykeeper site nginx
 cat > tallykeeper/compose.override.yaml <<'Y'
 services:
   tallykeeper:
@@ -30,6 +30,11 @@ services:
     image: caddy:2
     volumes: ["../site:/etc/caddy:ro"]
     networks: { default: { aliases: [site.internal] } }
+    profiles: [site]
+  nginx:
+    image: nginx:alpine
+    volumes: ["../nginx:/etc/nginx/conf.d:ro", "../site:/usr/share/nginx/html:ro"]
+    networks: { default: { aliases: [nginx.internal] } }
     profiles: [site]
 Y
 sed -i 's/^mkdir tallykeeper/mkdir -p tallykeeper/' step2.sh
@@ -59,7 +64,7 @@ login
 web "$B/" | grep -q 'Add a site' || die "no dashboard after the first login"
 
 say "Step 5: add the site"
-web -o /dev/null --data-urlencode "_csrf=$(csrf /)" -d domain=site.internal "$B/sites"
+for d in site.internal https://nginx.internal/; do web -o /dev/null --data-urlencode "_csrf=$(csrf /)" --data-urlencode "domain=$d" "$B/sites"; done
 web "$B/sites/site.internal/settings" > ../page.html
 grep -q 'Start counting site.internal' ../page.html || die "the new site doesn't show its steps"
 
@@ -69,11 +74,16 @@ snippet=$(grep -o '&lt;script defer src=&quot;/_tk/script.js.*&lt;/script&gt;' .
 printf 'site.internal {\n%s\nroot * /etc/caddy\nfile_server\n}\n' "$block" \
   | sed 's/^\t\theader_up Host.*/&\n\t\ttransport http {\n\t\t\ttls_insecure_skip_verify\n\t\t}/' > ../site/Caddyfile
 printf '<!DOCTYPE html><head>%s</head><h1>hello</h1>' "$snippet" > ../site/index.html
-cat ../site/Caddyfile ../site/index.html; echo
-docker compose --profile site up -d site
-check() { web --data-urlencode "_csrf=$(csrf /sites/site.internal/settings)" "$B/sites/site.internal/check" > ../check.html; grep -q '<b>All set</b>' ../check.html; }
-for _ in 1 2 3 4 5; do check && ok=1 && break; sleep 2; done
-[ "${ok:-}" ] || { grep -o '<li class="bad">.*' ../check.html; die "Check my site isn't satisfied"; }
+nginx=$(web "$B/sites/nginx.internal/settings" | sed -n '/<summary>nginx/,/<\/pre>/p' | sed -e 's/.*<pre><code>//' -e 's#</code></pre>.*##')
+printf 'server {\nlisten 80;\nserver_name nginx.internal;\nroot /usr/share/nginx/html;\n%s\n}\n' "$nginx" > ../nginx/default.conf
+chmod -R a+rX ..
+cat ../site/Caddyfile ../nginx/default.conf ../site/index.html; echo
+docker compose --profile site up -d site nginx
+check() { web --data-urlencode "_csrf=$(csrf "/sites/$1/settings")" "$B/sites/$1/check" > ../check.html; grep -q '<b>All set</b>' ../check.html; }
+for d in site.internal nginx.internal; do
+  ok=; for _ in 1 2 3 4 5; do check $d && ok=1 && break; sleep 2; done
+  [ "$ok" ] || { grep -o '<li class="bad">.*' ../check.html; die "Check my site isn't satisfied with $d"; }
+done
 
 say "Step 7: two visitors"
 visit() { docker run --rm --network tallykeeper_default curlimages/curl -sSk -o /dev/null -w '%{http_code}\n' \
