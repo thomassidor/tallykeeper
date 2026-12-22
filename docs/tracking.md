@@ -21,7 +21,7 @@ Put this on every page:
 <script defer src="/_tk/script.js" data-outbound data-downloads></script>
 ```
 
-It sends a page view on load and on every client-side navigation, and the time in use and scroll depth when the page is hidden or left. Every attribute is optional:
+It sends a page view on load and on every client-side navigation, and the time in use and scroll depth when the page is hidden or left. A page that the browser loads ahead counts once it is shown, and one it kept in memory counts again when the visitor goes back to it. Every attribute is optional:
 
 | Attribute | What it does |
 |---|---|
@@ -59,7 +59,7 @@ A single-page app can report a missing page itself: `tallykeeper('404', { path: 
 
 In a site's settings, a path rule does one of two things for matching paths:
 
-- **Don't track:** nothing is sent for them, for example `/admin/*`.
+- **Don't track:** the server drops their events and stores nothing, for example `/admin/*` (which includes `/admin/` itself).
 - **Count as one page:** each is stored as the pattern, for example `/u/*` for profile pages.
 
 `*` matches anything, slashes included. Paths are stored without a trailing slash, so `/blog/` and `/blog` are one page.

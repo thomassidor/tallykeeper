@@ -22,6 +22,13 @@ test('the SDK sends events with its key and default props, and never throws', as
     assert.strictEqual(await bad.track('x'), false);
     assert.match(errors[0], /401/);
 
+    const circular = {};
+    circular.self = circular;
+    const odd = createClient({ endpoint, siteKey: sites[0].api_key, onError: (e) => errors.push(e.name) });
+    assert.strictEqual(await odd.track('x', { circular }), false);
+    assert.strictEqual(await odd.track('x', { big: 1n }, null), false);
+    assert.deepStrictEqual(errors.slice(1), ['TypeError', 'TypeError'], 'told, not thrown');
+
     const down = createClient({ endpoint: 'http://127.0.0.1:1', siteKey: 'tk_x' });
     assert.strictEqual(await down.track('x'), false);
 

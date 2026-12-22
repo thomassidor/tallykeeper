@@ -26,7 +26,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_TZ` | `--tz` | The dashboard's time zone. Default `Europe/Copenhagen`. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
-| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. |
+| `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. Turning this off leaves the last copies in the folder; delete them yourself. After restoring one, log in with the setup code in the server's log. |
 | `TK_INSECURE_COOKIES=1` | `--insecure-cookies` | Lets the login cookie work over plain HTTP, such as on a home network. Without it, the dashboard also sends HSTS. |
 | `TK_REFERRER_BLOCKLIST` | | Comma-separated referrer hosts to drop, on top of the built-in spam list. |
 
@@ -68,7 +68,7 @@ Set a webhook under *Settings → Alerts* in the dashboard, and tallykeeper chec
 
 Sent as JSON, the body has `text` and `content`, which Slack, Mattermost, Google Chat and Discord show as a message, and `alerts`, a list with `site`, `kind`, `title`, `text` and `url` for anything else. Plain text suits ntfy (`https://ntfy.sh/my-secret-topic`).
 
-For a webhook that reads only its address, put `{text}` in it: tallykeeper puts the message there, URL-encoded and cut to 500 characters, and sends a GET instead. With [Homey](https://support.homey.app/hc/en-us/articles/18292876827548), whose ID is under *More → Settings → General*, a Flow that starts with *Event received* `tallykeeper` gets the message as its tag:
+For a webhook that reads only its address, put `{text}` in it: tallykeeper puts the message there, URL-encoded and at most 500 characters, and sends a GET instead. Findings that don't fit in one message go with the next check. With [Homey](https://support.homey.app/hc/en-us/articles/18292876827548), whose ID is under *More → Settings → General*, a Flow that starts with *Event received* `tallykeeper` gets the message as its tag:
 
 ```
 https://webhook.homey.app/<homey-id>/tallykeeper?tag={text}

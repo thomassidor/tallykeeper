@@ -124,3 +124,27 @@ test('the webhook is set in the settings, checked, and taken from the old enviro
   assert.strictEqual(alerts.config(db).url, null);
   await assert.rejects(alerts.sendTest(db, { fetchImpl: h.fetchImpl }), /set a webhook first/);
 });
+
+test('findings that don\'t fit in the message wait for the next check', async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `quite-a-long-name-for-a-site-${i}.test`);
+  const { db } = freshDb(names);
+  for (const n of names) visit(db, n, { ts: NOW - 3 * DAY });
+  const h = hook();
+  alerts.configure(db, { url: 'https://hooks.example/x?tag={text}' });
+  const opts = { now: NOW, tz: TZ, fetchImpl: h.fetchImpl };
+  const got = [];
+  for (let i = 0; i < 12 && got.length < 12; i++) got.push(...await alerts.check(db, { ...opts, now: NOW + i * 3600e3 }));
+  assert.deepStrictEqual(got.map((a) => a.site).sort(), [...names].sort(), 'each once');
+  assert.ok(h.calls.length > 1);
+  const said = h.calls.map((c) => decodeURIComponent(c.url)).join(' ');
+  for (const n of names) assert.ok(said.includes(n), n);
+});
+
+test('a finding that is still there after a month is not sent again', async () => {
+  const { db } = freshDb(['a.test']);
+  visit(db, 'a.test', { ts: NOW - 3 * DAY });
+  const h = hook();
+  alerts.configure(db, { url: 'https://hooks.example/x' });
+  for (let d = 0; d <= 40; d += 10) await alerts.check(db, { now: NOW + d * DAY, tz: TZ, fetchImpl: h.fetchImpl });
+  assert.strictEqual(h.calls.length, 1);
+});

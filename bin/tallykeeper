@@ -181,7 +181,7 @@ async function main() {
       }
       return;
     }
-    if (sub === 'remove' && arg) { tokens.removeToken(db, arg); console.log(`Removed token ${arg}.`); return; }
+    if (sub === 'remove' && arg) { console.log(tokens.removeToken(db, arg) ? `Removed token ${arg}.` : `No token ${arg}.`); return; }
   }
 
   if (cmd === 'alerts' && (sub === 'test' || sub === 'check')) {

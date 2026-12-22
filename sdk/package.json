@@ -1,6 +1,6 @@
 {
   "name": "tallykeeper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Send events from apps and servers to tallykeeper, the self-hosted, privacy-first web analytics.",
   "license": "AGPL-3.0-only",
   "main": "tallykeeper-client.js",

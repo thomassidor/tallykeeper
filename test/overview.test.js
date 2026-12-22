@@ -118,3 +118,17 @@ test('the start page renders cards, notices and links', () => {
   assert.match(empty, /No sites yet/);
   assert.ok(!/sitecard/.test(empty));
 });
+
+test('not-found paths are counted by the path that was missing, also without a page', () => {
+  const { ingest } = require('../lib/ingest');
+  const { overview: ov } = require('../lib/overview');
+  const { freshDb: fresh, FIREFOX: ua } = require('./helpers');
+  const { db, sites } = fresh();
+  const now = Date.UTC(2026, 11, 13, 10);
+  const miss = (path) => ingest(JSON.stringify({ n: '404', p: { path } }), { db, geo: null, ip: '10.0.0.1', ua, now, site: sites[0] });
+  for (const p of ['/a', '/b', '/c']) miss(p); // three different ones, once each
+  const found = () => ov(db, sites, { periodName: '7d', now: now + 1, tz: 'UTC' }).notices.filter((n) => n.kind === 'notfound').map((n) => [n.path, n.hits]);
+  assert.deepStrictEqual(found(), []);
+  miss('/a/'); miss('/a');
+  assert.deepStrictEqual(found(), [['/a', 3]]);
+});

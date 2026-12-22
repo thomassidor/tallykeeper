@@ -20,15 +20,25 @@ function createClient(options = {}) {
   const enabled = options.enabled !== false && !!endpoint && !!siteKey;
   const pending = new Set();
 
+  function failed(err) {
+    try { onError(err); } catch { /* ignore */ }
+    return Promise.resolve(false);
+  }
+
   function track(name, props, opts = {}) {
     if (!enabled || !name) return Promise.resolve(false);
-    const body = JSON.stringify({ n: String(name).slice(0, 64), path: opts.path, p: { ...base, ...(props || {}) } });
+    let body;
+    try {
+      body = JSON.stringify({ n: String(name), path: opts ? opts.path : undefined, p: { ...base, ...(props || {}) } });
+    } catch (err) { // props that JSON can't hold, such as a BigInt or a circular object
+      return failed(err);
+    }
     const p = post(`${endpoint}/api/v1/event`, body, siteKey, timeout)
       .then((status) => {
         if (status !== 202) throw new Error(`tallykeeper answered ${status}`);
         return true;
       })
-      .catch((err) => { try { onError(err); } catch { /* ignore */ } return false; })
+      .catch(failed)
       .finally(() => pending.delete(p));
     pending.add(p);
     return p;

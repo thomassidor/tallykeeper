@@ -221,3 +221,33 @@ test('funnels count visitors who took the steps in order within one visit', () =
   assert.deepStrictEqual(q.funnel(db, today(sites[0], { path: '/blog/a' }), steps('/\n/pricing')).map((x) => x.visitors), [3, 1]);
   assert.throws(() => steps('/only-one'), /at least 2 steps/);
 });
+
+test('the period before has as many whole days, also when a clock change makes one longer', () => {
+  const { period, localMidnight, localParts } = require('../lib/time');
+  const tz = 'Europe/Copenhagen';
+  const at = (s) => Date.parse(s);
+  const today = period('today', at('2026-10-25T12:00Z'), tz); // 25 hours long
+  assert.strictEqual(today.to - today.from, 25 * 3600e3);
+  assert.strictEqual(today.prevFrom, localMidnight(2026, 10, 24, tz));
+  const week = period('7d', at('2026-03-30T12:00Z'), tz);
+  assert.strictEqual(week.prevFrom, localMidnight(2026, 3, 17, tz));
+  assert.strictEqual(period('custom', 0, tz, { from: '2026-03-29', to: '2026-03-29' }).prevFrom, localMidnight(2026, 3, 28, tz));
+  // Where clocks change at midnight, the day starts at 01:00 and still holds its first minutes.
+  for (const [zone, y, m, d, now] of [['America/Santiago', 2026, 9, 6, '2026-09-06T04:10Z'], ['Asia/Beirut', 2026, 3, 29, '2026-03-28T22:10Z']]) {
+    const t = localMidnight(y, m, d, zone);
+    assert.deepStrictEqual(localParts(t, zone), { y, m, d, h: 1, min: 0, s: 0 }, zone);
+    assert.strictEqual(localParts(t - 1, zone).d, new Date(Date.UTC(y, m - 1, d - 1)).getUTCDate(), zone);
+    for (const n of [at(now), t - 60e3]) { const p = period('today', n, zone); assert.ok(n >= p.from && n < p.to, zone); }
+  }
+  assert.strictEqual(period('constructor', at('2026-10-25T12:00Z'), tz).name, '30d', 'not a period');
+});
+
+test('true and false properties show as such, apart from 1 and 0', () => {
+  const { ingest } = require('../lib/ingest');
+  const { freshDb, FIREFOX } = require('./helpers');
+  const { db, sites: [site] } = freshDb();
+  const now = Date.UTC(2026, 11, 13, 10);
+  for (const on of [true, true, 1, false]) ingest(JSON.stringify({ n: 'Flag', path: '/', p: { on } }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now, site });
+  const rows = require('../lib/queries').eventProps(db, { siteId: site.id, from: now - 1, to: now + 1, filters: {} }, 'Flag');
+  assert.deepStrictEqual(rows.map((r) => [r.value, r.count]), [['true', 2], ['1', 1], ['false', 1]]);
+});

@@ -103,3 +103,10 @@ test('ensureSites adds missing sites and never removes any', () => {
   assert.deepStrictEqual(ensureSites(db, ['other.org']), []);
   assert.deepStrictEqual(listSites(db).map((s) => s.domain), ['example.com', 'other.org']);
 });
+
+test('a page on a subdomain that counts as the site is not its own referrer', () => {
+  const { db } = freshDb();
+  const ref = (r) => buildEvent({ n: 'pageview', u: 'https://app.example.com/x', d: 'example.com', r }, ctx(db)).referrer;
+  assert.strictEqual(ref('https://app.example.com/y'), null);
+  assert.strictEqual(ref('https://blog.example.com/y'), 'blog.example.com');
+});

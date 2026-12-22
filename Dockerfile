@@ -25,5 +25,5 @@ USER node
 VOLUME /data
 EXPOSE 4322
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD node -e "fetch('http://127.0.0.1:4322/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.TK_PORT||4322)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "--disable-warning=ExperimentalWarning", "bin/tallykeeper", "serve"]
