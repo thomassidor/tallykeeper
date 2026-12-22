@@ -33,6 +33,34 @@ document.addEventListener('DOMContentLoaded', function () {
     }, 30000);
   }
 
+  // Logging in needs a Secure cookie, which browsers keep only over HTTPS (or on this machine).
+  var needsHttps = document.querySelector('[data-needs-https]');
+  if (needsHttps && !window.isSecureContext) needsHttps.hidden = false;
+
+  // The first setup suggests the browser's own time zone.
+  var zone = document.querySelector('[data-guess-zone]');
+  if (zone) {
+    var mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (Array.prototype.some.call(zone.options, function (o) { return o.value === mine; })) zone.value = mine;
+  }
+
+  // A new site's settings wait for its first visit.
+  var waiting = document.querySelector('[data-waiting]');
+  if (waiting) {
+    var poll = setInterval(function () {
+      if (document.hidden) return;
+      fetch(waiting.dataset.waiting, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.counted) return;
+          clearInterval(poll);
+          waiting.hidden = true;
+          document.querySelector('[data-counted]').hidden = false;
+        })
+        .catch(function () {});
+    }, 3000);
+  }
+
   document.querySelectorAll('[data-chart]').forEach(function (fig) {
     var data = JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
     var svg = fig.querySelector('svg');

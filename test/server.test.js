@@ -135,7 +135,7 @@ test('the live count is on the dashboard and at /live, for logged-in users', asy
     assert.strictEqual((await fetch(`${t.base}/sites/example.com/live`, { redirect: 'manual' })).status, 303);
     const cookie = await loginCookie(t.base);
     const live = await fetch(`${t.base}/sites/example.com/live`, { headers: { Cookie: cookie } });
-    assert.deepStrictEqual(await live.json(), { visitors: 1 });
+    assert.deepStrictEqual(await live.json(), { visitors: 1, counted: true });
     const page = await (await fetch(`${t.base}/sites/example.com`, { headers: { Cookie: cookie } })).text();
     assert.match(page, /<b>1<\/b> visitor now/);
     assert.strictEqual((await fetch(`${t.base}/live`, { redirect: 'manual' })).status, 303);
@@ -530,4 +530,82 @@ test('a request line that is no URL gets a 400, and the server goes on', async (
   } finally {
     await close();
   }
+});
+
+test('a forwarded event counts for the visitor in X-Tk-Visitor, but only with a site\'s key', async () => {
+  const t = await start();
+  try {
+    const send = (visitor, key) => fetch(`${t.base}/_tk/e`, {
+      method: 'POST', body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }),
+      headers: { 'User-Agent': FIREFOX, 'X-Forwarded-For': '203.0.113.9', ...(visitor && { 'X-Tk-Visitor': visitor }), ...(key && { 'X-Site-Key': key }) },
+    });
+    const visitors = () => t.db.prepare('SELECT COUNT(DISTINCT visitor) AS n FROM events').get().n;
+    for (const ip of ['198.51.100.1', '198.51.100.2']) assert.strictEqual((await send(ip)).status, 202);
+    assert.strictEqual(visitors(), 1, 'without a key the header is ignored');
+    for (const ip of ['198.51.100.1', '198.51.100.2']) assert.strictEqual((await send(ip, t.sites[0].api_key)).status, 202);
+    assert.strictEqual(visitors(), 3);
+    assert.strictEqual((await send('198.51.100.3', 'tk_wrong')).status, 401);
+    assert.strictEqual((await fetch(`${t.base}/_tk/ping?check=nothing`)).status, 204);
+  } finally { await t.close(); }
+});
+
+test('a new site shows its steps until the first visit, and the check runs from its settings', async () => {
+  const t = await start();
+  const Cookie = await loginCookie(t.base);
+  const get = async (p) => (await fetch(`${t.base}${p}`, { headers: { Cookie } })).text();
+  try {
+    const page = await get('/sites/example.com/settings');
+    assert.match(page, /Start counting example\.com/);
+    assert.match(page, new RegExp(`header_up X-Site-Key ${t.sites[0].api_key}`));
+    assert.match(page, /data-waiting="\/sites\/example\.com\/live"/);
+    assert.match(await get('/sites/example.com'), /No visits yet/);
+    assert.match(await get('/sites/example.com/live'), /"counted":false/);
+    await view(t);
+    assert.doesNotMatch(await get('/sites/example.com/settings'), /Start counting|data-waiting/);
+    assert.doesNotMatch(await get('/sites/example.com'), /No visits yet/);
+    // the check itself, for a site on this machine that isn't there
+    require('../lib/sites').addSite(t.db, 'localhost');
+    const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+    const res = await fetch(`${t.base}/sites/localhost/check`, { method: 'POST', body: `_csrf=${csrf}`,
+      headers: { Cookie, Origin: t.base, 'Content-Type': 'application/x-www-form-urlencoded' } });
+    assert.strictEqual(res.status, 200);
+    assert.match(await res.text(), /To fix/);
+  } finally { await t.close(); }
+});
+
+test('the time zone: chosen in the settings, unless the server is started with one', async () => {
+  for (const tz of [undefined, 'Asia/Tokyo']) {
+    const t = await start({ tz });
+    const Cookie = await loginCookie(t.base);
+    try {
+      const page = await (await fetch(`${t.base}/settings`, { headers: { Cookie } })).text();
+      if (tz) { assert.match(page, /Asia\/Tokyo, set by/); continue; }
+      assert.match(page, /<option selected>Europe\/Copenhagen/, 'the default stays');
+      const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+      const save = (zone) => fetch(`${t.base}/settings/tz`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ _csrf: csrf, tz: zone }).toString(),
+        headers: { Cookie, Origin: t.base, 'Content-Type': 'application/x-www-form-urlencoded' } });
+      assert.strictEqual((await save('Nowhere')).status, 400);
+      assert.strictEqual((await save('America/New_York')).status, 303);
+      assert.strictEqual(require('../lib/zone').zoneOf(t.db), 'America/New_York');
+    } finally { await t.close(); }
+  }
+});
+
+test('a login the browser drops over plain HTTP is explained', async () => {
+  const t = await start({ secureCookies: true });
+  try {
+    const lost = await fetch(`${t.base}/setup`, { redirect: 'manual' });
+    assert.strictEqual(lost.headers.get('location'), '/login?lost=1');
+    const page = await (await fetch(`${t.base}/login?lost=1`)).text();
+    assert.match(page, /didn&#39;t keep the login/);
+    assert.match(page, /data-needs-https hidden/);
+  } finally { await t.close(); }
+});
+
+test('a site can be added as an address', () => {
+  const { db } = freshDb([]);
+  const sites = require('../lib/sites');
+  assert.strictEqual(sites.addSite(db, 'https://www.Example.org/blog?x=1').domain, 'example.org');
+  assert.deepStrictEqual(sites.ensureSites(db, ['https://example.org/', 'http://shop.example.org:8080']), ['shop.example.org']);
+  assert.throws(() => sites.addSite(db, 'https://'), /not a domain/);
 });

@@ -28,13 +28,14 @@ async function serve(args, env = {}) {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', BIN, 'serve', '--port', String(port), '--data', data, '--insecure-cookies', ...args],
     { env: { ...clean, TK_SITES: 'example.com', ...env } });
   const exited = new Promise((r) => child.on('exit', r));
-  const close = async () => { child.kill(); await exited; fs.rmSync(data, { recursive: true, force: true }); };
+  const stop = async () => { child.kill(); await exited; };
+  const close = async () => { await stop(); fs.rmSync(data, { recursive: true, force: true }); };
   let log = '';
   const listening = new Promise((r) => {
     for (const out of [child.stdout, child.stderr]) out.on('data', (c) => { log += c; if (log.includes('listening on')) r(true); });
   });
   if (!await Promise.race([listening, exited.then(() => false)])) { await close(); throw new Error(`serve stopped at start: ${log}`); }
-  return { base: `http://127.0.0.1:${port}`, dbFile: path.join(data, 'tallykeeper.db'), close };
+  return { base: `http://127.0.0.1:${port}`, port, data, log: () => log, dbFile: path.join(data, 'tallykeeper.db'), stop, close };
 }
 
 // Two requests of each kind that differ only in X-Forwarded-For.
@@ -76,4 +77,69 @@ test('by default, a proxy on the same host is believed', async () => {
   try {
     assert.deepStrictEqual(await twoAddresses(t), { events: 2, visitors: 2, logins: [401, 401] });
   } finally { await t.close(); }
+});
+
+// Runs a command to its end: { code, out }.
+function run(args, env = {}) {
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('TK_')));
+  const child = spawn(BIN, args, { env: { ...clean, ...env } }); // as a person runs it: the file is executable
+  let out = '';
+  for (const s of [child.stdout, child.stderr]) s.on('data', (c) => { out += c; });
+  return new Promise((r) => child.on('close', (code) => r({ code, out })));
+}
+
+test('serve says how to log in the first time, and what is wrong in plain words', async () => {
+  const t = await serve([]);
+  try {
+    assert.match(t.log(), /listening on/);
+    const until = Date.now() + 2000;
+    while (!/setup code/.test(t.log()) && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+    assert.match(t.log(), new RegExp(`Open http://localhost:${t.port}/login`));
+    assert.match(t.log(), /Enter the setup code \S+/);
+    const data = path.join(t.data, 'other');
+    const wrong = await Promise.all([
+      run(['serve', '--port', String(t.port), '--data', data]),
+      run(['serve', '--data', data], { TK_TZ: 'Paris' }),
+      run(['serve', '--data', path.join(t.dbFile, 'x')]),
+      run(['--version']),
+    ]);
+    assert.deepStrictEqual(wrong.map((w) => w.code), [1, 1, 1, 0]);
+    assert.match(wrong[0].out, /port \d+ is already in use/);
+    assert.match(wrong[1].out, /unknown time zone: Paris\. Use a name like/);
+    assert.match(wrong[2].out, /can't write to the data directory/);
+    for (const w of wrong) assert.doesNotMatch(w.out, /\n\s+at /, 'no stack trace');
+  } finally { await t.close(); }
+});
+
+test('restore puts a copy back, and refuses while the server runs', async () => {
+  const t = await serve([]);
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-copy-')), 'copy.db');
+  let open = true;
+  try {
+    const env = { TK_DATA: t.data };
+    const hit = () => fetch(`${t.base}/_tk/e`, { method: 'POST', headers: { 'User-Agent': FIREFOX }, body: JSON.stringify({ n: 'pageview', u: 'https://example.com/' }) });
+    await hit();
+    assert.strictEqual((await run(['backup', copy], env)).code, 0);
+    await hit();
+    const busy = await run(['restore', copy], env);
+    assert.strictEqual(busy.code, 1);
+    assert.match(busy.out, /server is running: stop it first/);
+    assert.strictEqual((await hit()).status, 202, 'the server goes on');
+    await t.stop(); open = false;
+    const done = await run(['restore', copy], env);
+    assert.strictEqual(done.code, 0, done.out);
+    assert.match(done.out, /Restored 1 site\(s\) and 1 event\(s\)/);
+    const kept = new DatabaseSync(path.join(t.data, 'backups', 'before-restore.db'), { readOnly: true });
+    assert.strictEqual(kept.prepare('SELECT COUNT(*) AS n FROM events').get().n, 3, 'what was there before is kept');
+    kept.close();
+    fs.writeFileSync(copy, 'not a database');
+    assert.match((await run(['restore', copy], env)).out, /is not a tallykeeper backup/);
+    fs.writeFileSync(t.dbFile, 'damaged');
+    fs.copyFileSync(path.join(t.data, 'backups', 'before-restore.db'), copy);
+    assert.match((await run(['restore', copy], env)).out, /Restored 1 site\(s\) and 3 event\(s\)[^]*\.damaged/);
+  } finally {
+    if (open) await t.stop();
+    fs.rmSync(t.data, { recursive: true, force: true });
+    fs.rmSync(path.dirname(copy), { recursive: true, force: true });
+  }
 });

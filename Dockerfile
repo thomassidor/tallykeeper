@@ -21,9 +21,12 @@ RUN node --disable-warning=ExperimentalWarning bin/tallykeeper geoip fetch \
       || echo "No GeoIP database: country lookup will be off."
 RUN mkdir /data && chown node:node /data
 
+# so that "docker compose exec tallykeeper tallykeeper …" works
+RUN ln -s /app/bin/tallykeeper /usr/local/bin/tallykeeper
+
 USER node
 VOLUME /data
 EXPOSE 4322
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.TK_PORT||4322)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "--disable-warning=ExperimentalWarning", "bin/tallykeeper", "serve"]
+CMD ["tallykeeper", "serve"]
