@@ -1,8 +1,40 @@
 # Tracking a site
 
-## Proxy `/_tk/` to tallykeeper
+A site's settings show both parts below filled in, with its own address and key. *Check my site* there says what is missing.
 
-The tracker is served from the site's own origin and sends events back to it, so it needs no third-party domain and fits a strict `script-src 'self'` CSP. Point `/_tk/*` on the site at tallykeeper. With Caddy:
+## Forward `/_tk/` to tallykeeper
+
+The tracker is served from the site's own origin and sends events back to it, so it needs no third-party domain and fits a strict `script-src 'self'` CSP. Forward `/_tk/*` on the site to the dashboard's address. With Caddy:
+
+```caddy
+handle /_tk/* {
+	log_skip
+	reverse_proxy https://stats.example.com {
+		header_up Host {upstream_hostport}
+		header_up X-Site-Key tk_…
+		header_up X-Tk-Visitor {client_ip}
+	}
+}
+```
+
+With nginx:
+
+```nginx
+location /_tk/ {
+	access_log off;
+	proxy_pass https://stats.example.com;
+	proxy_ssl_server_name on;
+	proxy_set_header X-Site-Key tk_…;
+	proxy_set_header X-Tk-Visitor $remote_addr;
+}
+```
+
+- **`X-Tk-Visitor`** is the visitor's address. Without it every visitor would seem to come from the site's web server, and count as one. It is used for an instant and thrown away, as always ([why](../PRIVACY.md#counting-unique-visitors-without-cookies)).
+- **`X-Site-Key`** is the site's key, from its settings. tallykeeper believes `X-Tk-Visitor` only with one. The key of one site will do for all sites on the same web server.
+- **`log_skip`** and **`access_log off`** keep the visitors' IP addresses out of the web server's log (see [PRIVACY.md](../PRIVACY.md#the-reverse-proxys-logs)).
+- **In Caddy, `try_files` runs before `handle`.** If the site has it, put it and its `file_server` inside a `handle { … }` of their own, or they answer `/_tk/` first.
+
+If the site and tallykeeper run on the same machine, the web server can also forward straight to its port. `X-Forwarded-For` then carries the visitor's address, and no key is needed. Caddy sends that header by itself:
 
 ```caddy
 handle /_tk/* {
@@ -11,7 +43,15 @@ handle /_tk/* {
 }
 ```
 
-`log_skip` keeps the visitors' IP addresses out of Caddy's log (see [PRIVACY.md](../PRIVACY.md#the-reverse-proxys-logs)). The port is wherever tallykeeper listens; `4380` matches [compose.example.yaml](../compose.example.yaml).
+The port is wherever tallykeeper listens; `4380` matches [compose.example.yaml](../compose.example.yaml).
+
+**If the site's host can't forward,** load the tracker straight from the dashboard's address:
+
+```html
+<script defer src="https://stats.example.com/_tk/script.js" data-outbound data-downloads></script>
+```
+
+A Content-Security-Policy on the site then has to allow that address under `script-src` and `connect-src`, and ad blockers are more likely to stop it.
 
 ## Add the snippet
 

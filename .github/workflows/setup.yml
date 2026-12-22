@@ -1,0 +1,16 @@
+# Follows docs/setup.md from an empty folder with Docker: see test/setup.sh.
+name: setup
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ghcr.io/thomassidor/tallykeeper:latest .
+      - run: test/setup.sh

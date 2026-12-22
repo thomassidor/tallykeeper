@@ -50,11 +50,13 @@ On top of that, each site can have path rules in its settings: paths that aren't
 
 The tallykeeper server writes no access log.
 
+A site's web server on another machine passes the visitor's IP address on to tallykeeper with each event, in the header `X-Tk-Visitor`. It is the same address the server would otherwise see itself, and is treated the same: used for an instant and thrown away.
+
 The dashboard's own logins are the one place a browser's details are kept: each logged-in session keeps its browser's user agent and when it was last used, so the admin can tell their sessions apart. Never a visitor's: visitors have no sessions. A session is deleted when it ends (logging out, a new password, or 30 days).
 
 Logging in sets two cookies in the admin's browser, and never in a visitor's: the session, and one that says this browser has logged in before, so that a stranger guessing at the password can't hold the admin up. The second lasts a year, holds random characters, an expiry time and a signature, no name, and signs nobody in. To limit guessing, the server also remembers the addresses that log in or try to. That is in memory only, never on disk, and gone at a restart.
 
-Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins (names, password hashes, passkeys or sessions), and only the newest few are kept, so an event deleted by retention is gone from them after that many days. Turning backups off leaves the last copies where they are; delete them yourself.
+Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins (names, password hashes, passkeys or sessions), and only the newest few are kept, so an event deleted by retention is gone from them after that many days. Turning backups off leaves the last copies where they are; delete them yourself. `compose.yaml` turns them on, with 7. Restoring one keeps what was there before as `before-restore.db`, which isn't deleted by itself.
 
 ## Counting unique visitors without cookies
 
@@ -109,7 +111,7 @@ A site and all of its events can be deleted at any time from the dashboard, or w
 
 ## The reverse proxy's logs
 
-A reverse proxy in front of tallykeeper, such as Caddy or nginx, may log every request with its IP address. That includes requests to `/_tk/`. Turn logging off for `/_tk/*`, or keep those logs short, so the proxy doesn't undo what tallykeeper avoids. In Caddy this is `log_skip` inside the `/_tk/*` handle.
+The Caddy in `compose.yaml` keeps no access log. A reverse proxy of your own, such as Caddy or nginx, may log every request with its IP address. That includes requests to `/_tk/`. Turn logging off for `/_tk/*`, or keep those logs short, so the proxy doesn't undo what tallykeeper avoids. In Caddy this is `log_skip` inside the `/_tk/*` handle, and in nginx `access_log off`. The forwarding that a site's settings show has it.
 
 ## Text for a site's privacy notice
 

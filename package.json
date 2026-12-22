@@ -1,6 +1,6 @@
 {
   "name": "tallykeeper",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Privacy- and GDPR-first web analytics: no cookies, no personal data, no consent banner.",
   "license": "AGPL-3.0-only",
   "private": true,

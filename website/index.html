@@ -150,38 +150,34 @@ visitor = sha256(<span class="s">salt</span>, site, IP, UA)
 <section class="run" id="run">
   <div class="wrap">
     <p class="kicker">Run it</p>
-    <h2>One container, behind your own site.</h2>
+    <h2>From nothing to the first visit in 7 steps.</h2>
+    <p class="aside need">You need a machine with <a href="https://docs.docker.com/engine/install/">Docker</a> that the internet can reach, with ports 80 and 443 free, and a name for the dashboard, such as <code>stats.example.com</code>.</p>
     <div class="steps">
       <div class="step">
-        <h3><span class="n">1</span>Start it</h3>
-        <p>The image is on GitHub's registry. Configure it from the environment, then log in once with the setup code in its log:</p>
-<pre><code><span class="c"># compose.yaml</span>
-services:
-  tallykeeper:
-    image: ghcr.io/thomassidor/tallykeeper:0.12.0
-    ports: ["127.0.0.1:4380:4322"]
-    environment:
-      TK_SITES: example.com
-      TK_TRUST_PROXY: all
-    volumes: ["data:/data"]
-volumes:
-  data:</code></pre>
+        <h3><span class="n">1</span>Point the name at the machine</h3>
+        <p>With a DNS record, where your domain is managed.</p>
+        <h3><span class="n">2</span>Start it</h3>
+        <p>With your own name in the third line. HTTPS is taken care of.</p>
+<pre><code>mkdir tallykeeper &amp;&amp; cd tallykeeper
+curl -fsSLO https://raw.githubusercontent.com/thomassidor/tallykeeper/main/compose.yaml
+echo "TK_DOMAIN=<span class="s">stats.example.com</span>" &gt; .env
+docker compose up -d</code></pre>
+        <h3><span class="n">3</span>Find the setup code</h3>
+        <p>The log has it, and says whether the address works yet.</p>
+<pre><code>docker compose logs tallykeeper</code></pre>
+        <h3><span class="n">4</span>Choose a password</h3>
+        <p>Open the address and enter the code.</p>
       </div>
       <div class="step">
-        <h3><span class="n">2</span>Proxy it</h3>
-        <p>Send <code>/_tk/*</code> on your site to it, so the tracker is first-party and fits a strict CSP. With Caddy:</p>
-<pre><code>handle /_tk/* {
-  log_skip
-  reverse_proxy 127.0.0.1:4380
-}</code></pre>
-      </div>
-      <div class="step">
-        <h3><span class="n">3</span>Count</h3>
-        <p>Add one line to every page:</p>
+        <h3><span class="n">5</span>Add your site</h3>
+        <p>Type its domain in the dashboard. It shows the next two things filled in for you.</p>
+        <h3><span class="n">6</span>Connect it</h3>
+        <p>Forward <code>/_tk/*</code> on your site to tallykeeper, with the block for Caddy or nginx that the dashboard shows. The tracker is then first-party and fits a strict CSP. Then add one line to every page:</p>
 <pre><code>&lt;script defer src="/_tk/script.js"
   data-outbound data-downloads&gt;&lt;/script&gt;</code></pre>
-        <p>Custom events need no JavaScript of your own:</p>
-<pre><code>&lt;button data-tk-event="Signup"&gt;</code></pre>
+        <h3><span class="n">7</span>See the first visit</h3>
+        <p>Open your site. The dashboard says when the visit is counted, and <em>Check my site</em> says what is missing if it isn't.</p>
+        <p><a href="https://github.com/thomassidor/tallykeeper/blob/main/docs/setup.md">The full guide</a> has what to do when something goes wrong, how to update, back up and restore, and how to run it behind your own web server or without Docker.</p>
       </div>
     </div>
   </div>
