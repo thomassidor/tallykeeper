@@ -64,7 +64,7 @@ function readPassword(prompt) {
 
 const USAGE = `usage: tallykeeper <command>
 
-  serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all]
+  serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all|none]
         [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
         [--insecure-cookies] [--demo]
   admin set-password [--username admin]   (reads the password from stdin when piped)
@@ -102,7 +102,8 @@ async function main() {
     const tz = opts.tz || env.TK_TZ || 'Europe/Copenhagen';
     if (!isValidTz(tz)) throw new Error(`unknown time zone: ${tz}`);
     const trustRaw = opts['trust-proxy'] || env.TK_TRUST_PROXY || '127.0.0.1,::1';
-    const trustProxy = trustRaw === 'all' ? 'all' : trustRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    // 'none' is an empty list: X-Forwarded-For is ignored, for ingest and login alike.
+    const trustProxy = trustRaw === 'all' ? 'all' : trustRaw === 'none' ? [] : trustRaw.split(',').map((s) => s.trim()).filter(Boolean);
     const secureCookies = !(opts['insecure-cookies'] || env.TK_INSECURE_COOKIES === '1');
     const db = openDb();
     // Declarative setup for deployments that can't run CLI commands in the container.
