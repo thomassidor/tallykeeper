@@ -64,7 +64,7 @@ When an event arrives, the server computes:
 visitor = sha256(daily salt + site + IP address + user agent), cut to 16 bytes
 ```
 
-The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight, and overwritten in the database file. So:
+The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight, and overwritten in the file. That file (`tallykeeper-salt.db`) holds nothing else, so a copy of the database never holds the salt. So:
 
 - Within one day, one browser on one network counts as one visitor on one site.
 - On the next day, the same person gets a different hash that can't be linked to the old one, by anyone, including whoever runs tallykeeper. The salt that could recompute it no longer exists.
