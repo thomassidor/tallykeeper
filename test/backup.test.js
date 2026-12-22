@@ -32,7 +32,7 @@ test('a backup has the events but no salt and no logins', () => {
   backup(db, file);
   const copy = new DatabaseSync(file, { readOnly: true });
   const n = (t) => copy.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
-  assert.deepStrictEqual([n('events'), n('visits'), n('sites'), n('users'), n('salts'), n('sessions'), n('tokens'), n('settings')], [1, 1, 1, 1, 0, 0, 0, 0]);
+  assert.deepStrictEqual([n('events'), n('visits'), n('sites'), n('users') + n('passkeys'), n('salts'), n('sessions'), n('tokens'), n('settings')], [1, 1, 1, 0, 0, 0, 0, 0]);
   copy.close();
   const salt = db.prepare('SELECT salt FROM salts').get().salt;
   assert.ok(!fs.readFileSync(file).includes(Buffer.from(salt)), 'the salt bytes are not left in free pages');
@@ -47,4 +47,14 @@ test('daily copies: one per day, the newest few kept', () => {
   for (let i = 0; i < 5; i++) daily(db, b, 3, t0 + i * day);
   assert.strictEqual(daily(db, b, 3, t0 + 4 * day), null, 'already made today');
   assert.deepStrictEqual(fs.readdirSync(b).sort(), ['tallykeeper-2026-12-03.db', 'tallykeeper-2026-12-04.db', 'tallykeeper-2026-12-05.db']);
+});
+
+test('a copy that was cut short is cleared away at the next one', () => {
+  const { dir, db } = setup();
+  const b = path.join(dir, 'backups');
+  fs.mkdirSync(b);
+  fs.writeFileSync(path.join(b, 'tallykeeper-2026-11-30.db.tmp'), 'half a copy, with its salt');
+  fs.writeFileSync(path.join(b, 'notes.tmp'), 'not ours');
+  daily(db, b, 3, Date.UTC(2026, 11, 1, 12));
+  assert.deepStrictEqual(fs.readdirSync(b).sort(), ['notes.tmp', 'tallykeeper-2026-12-01.db']);
 });

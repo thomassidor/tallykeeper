@@ -31,3 +31,20 @@ test('rotate keeps only today\'s salt', () => {
   const days = db.prepare('SELECT day FROM salts').all().map((r) => r.day);
   assert.deepStrictEqual(days, [dayKey(DAY2)]);
 });
+
+test('yesterday\'s salt is gone from the database file and its log, not only from the table', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { open } = require('../lib/db');
+  const { runJobs } = require('../lib/retention');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tk-salt-'));
+  const file = path.join(dir, 'tallykeeper.db');
+  const db = open(file);
+  const now = Date.UTC(2026, 11, 13, 10);
+  const salt = saltFor(db, now);
+  const holds = () => ['', '-wal'].some((x) => fs.existsSync(file + x) && fs.readFileSync(file + x).includes(salt));
+  assert.ok(holds(), 'today\'s is there');
+  runJobs(db, now + 864e5);
+  assert.ok(!holds());
+  db.close();
+});
