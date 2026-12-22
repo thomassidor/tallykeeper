@@ -23,7 +23,11 @@ const { args, opts } = parseArgs(process.argv.slice(2));
 const env = process.env;
 const dataDir = path.resolve(opts.data || env.TK_DATA || 'data');
 const dbFile = path.join(dataDir, 'tallykeeper.db');
-const geoFile = path.resolve(opts.geoip || env.TK_GEOIP || path.join(dataDir, 'dbip-country-lite.mmdb'));
+const freshGeo = path.join(dataDir, 'dbip-country-lite.mmdb');
+const geoFile = path.resolve(opts.geoip || env.TK_GEOIP || freshGeo);
+const tz = opts.tz || env.TK_TZ || 'Europe/Copenhagen';
+
+const splitList = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 function openDb() {
   return require('../lib/db').open(dbFile);
@@ -99,35 +103,30 @@ async function main() {
     const { isValidTz } = require('../lib/time');
     const host = opts.host || env.TK_HOST || '127.0.0.1';
     const port = Number(opts.port || env.TK_PORT || 4322);
-    const tz = opts.tz || env.TK_TZ || 'Europe/Copenhagen';
     if (!isValidTz(tz)) throw new Error(`unknown time zone: ${tz}`);
     const trustRaw = opts['trust-proxy'] || env.TK_TRUST_PROXY || '127.0.0.1,::1';
     // 'none' is an empty list: X-Forwarded-For is ignored, for ingest and login alike.
-    const trustProxy = trustRaw === 'all' ? 'all' : trustRaw === 'none' ? [] : trustRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    const trustProxy = trustRaw === 'all' ? 'all' : trustRaw === 'none' ? [] : splitList(trustRaw);
     const secureCookies = !(opts['insecure-cookies'] || env.TK_INSECURE_COOKIES === '1');
     const db = openDb();
     // Declarative setup for deployments that can't run CLI commands in the container.
     if (env.TK_SITES) {
-      const added = require('../lib/sites').ensureSites(db, env.TK_SITES.split(',').map((s) => s.trim()).filter(Boolean));
+      const added = require('../lib/sites').ensureSites(db, splitList(env.TK_SITES));
       if (added.length) console.log(`Added site(s) from TK_SITES: ${added.join(', ')}`);
     }
     // The first admin: a setup code in the log, until someone has a password.
-    if (env.TK_ADMIN_PASSWORD_HASH) console.log('TK_ADMIN_PASSWORD_HASH is no longer read and can be removed: the admin keeps the password it set.');
     const setup = await require('../lib/auth').setupCode(db, env.TK_ADMIN_USERNAME || 'admin');
     if (setup) console.log(`No admin has a password yet. Log in once with the setup code ${setup.setupCode} (until ${setup.expiresAt}) and choose the password of ${setup.user.login}.`);
     // --geoip-update keeps a fresh copy in the data directory, next to (and
     // preferred over, once newer) the file the image was built with.
     const geoUpdate = opts['geoip-update'] || env.TK_GEOIP_UPDATE === '1';
-    const freshGeo = path.join(dataDir, 'dbip-country-lite.mmdb');
     const geoFiles = [...new Set([geoFile, freshGeo])];
     const geo = await openGeo(geoFiles);
     if (geoUpdate) require('../lib/geo').autoUpdate(geo, freshGeo, { files: geoFiles });
     schedule(db);
     const keepBackups = Number(opts.backups || env.TK_BACKUPS || 0);
     if (keepBackups > 0) require('../lib/backup').schedule(db, path.join(dataDir, 'backups'), keepBackups);
-    const alerts = require('../lib/alerts');
-    if (alerts.adoptEnv(db, env)) console.log('Moved TK_ALERT_WEBHOOK into the dashboard\'s settings; it is no longer read and can be removed.');
-    alerts.schedule(db, { tz });
+    require('../lib/alerts').schedule(db, { tz });
     const server = createServer({ db, geo, tz, trustProxy, secureCookies, demo: !!opts.demo });
     server.listen(port, host, () => {
       console.log(`tallykeeper listening on http://${host}:${port} (data ${dataDir}, country lookup ${geo.enabled ? `on, ${path.basename(path.dirname(geo.file))}/${path.basename(geo.file)}` : 'off'})`);
@@ -189,7 +188,7 @@ async function main() {
     const db = openDb();
     if (!alerts.config(db).url) throw new Error('no webhook yet: set one in the dashboard, under Settings');
     if (sub === 'test') { await alerts.sendTest(db); console.log('Sent a test alert.'); return; }
-    const sent = await alerts.check(db, { tz: opts.tz || env.TK_TZ || 'Europe/Copenhagen' });
+    const sent = await alerts.check(db, { tz });
     console.log(sent.length ? sent.map((x) => `Sent: ${x.site}: ${x.title}. ${x.text}`).join('\n') : 'Nothing new to send.');
     return;
   }

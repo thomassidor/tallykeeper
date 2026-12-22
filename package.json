@@ -9,8 +9,7 @@
   },
   "scripts": {
     "start": "node bin/tallykeeper serve",
-    "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.js'",
-    "geoip": "node bin/tallykeeper geoip fetch"
+    "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.js'"
   },
   "engines": {
     "node": ">=22.13"

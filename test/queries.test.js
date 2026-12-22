@@ -6,7 +6,7 @@ const path = require('node:path');
 const { ingest } = require('../lib/ingest');
 const q = require('../lib/queries');
 const { addGoal, listGoals } = require('../lib/sites');
-const { period, localMidnight, customPeriod } = require('../lib/time');
+const { period, localMidnight, localParts, customPeriod } = require('../lib/time');
 const { runJobs } = require('../lib/retention');
 const { freshDb, FIREFOX, IPHONE } = require('./helpers');
 
@@ -223,15 +223,13 @@ test('funnels count visitors who took the steps in order within one visit', () =
 });
 
 test('the period before has as many whole days, also when a clock change makes one longer', () => {
-  const { period, localMidnight, localParts } = require('../lib/time');
-  const tz = 'Europe/Copenhagen';
   const at = (s) => Date.parse(s);
-  const today = period('today', at('2026-10-25T12:00Z'), tz); // 25 hours long
+  const today = period('today', at('2026-10-25T12:00Z'), TZ); // 25 hours long
   assert.strictEqual(today.to - today.from, 25 * 3600e3);
-  assert.strictEqual(today.prevFrom, localMidnight(2026, 10, 24, tz));
-  const week = period('7d', at('2026-03-30T12:00Z'), tz);
-  assert.strictEqual(week.prevFrom, localMidnight(2026, 3, 17, tz));
-  assert.strictEqual(period('custom', 0, tz, { from: '2026-03-29', to: '2026-03-29' }).prevFrom, localMidnight(2026, 3, 28, tz));
+  assert.strictEqual(today.prevFrom, localMidnight(2026, 10, 24, TZ));
+  const week = period('7d', at('2026-03-30T12:00Z'), TZ);
+  assert.strictEqual(week.prevFrom, localMidnight(2026, 3, 17, TZ));
+  assert.strictEqual(period('custom', 0, TZ, { from: '2026-03-29', to: '2026-03-29' }).prevFrom, localMidnight(2026, 3, 28, TZ));
   // Where clocks change at midnight, the day starts at 01:00 and still holds its first minutes.
   for (const [zone, y, m, d, now] of [['America/Santiago', 2026, 9, 6, '2026-09-06T04:10Z'], ['Asia/Beirut', 2026, 3, 29, '2026-03-28T22:10Z']]) {
     const t = localMidnight(y, m, d, zone);
@@ -239,15 +237,12 @@ test('the period before has as many whole days, also when a clock change makes o
     assert.strictEqual(localParts(t - 1, zone).d, new Date(Date.UTC(y, m - 1, d - 1)).getUTCDate(), zone);
     for (const n of [at(now), t - 60e3]) { const p = period('today', n, zone); assert.ok(n >= p.from && n < p.to, zone); }
   }
-  assert.strictEqual(period('constructor', at('2026-10-25T12:00Z'), tz).name, '30d', 'not a period');
+  assert.strictEqual(period('constructor', at('2026-10-25T12:00Z'), TZ).name, '30d', 'not a period');
 });
 
 test('true and false properties show as such, apart from 1 and 0', () => {
-  const { ingest } = require('../lib/ingest');
-  const { freshDb, FIREFOX } = require('./helpers');
   const { db, sites: [site] } = freshDb();
-  const now = Date.UTC(2026, 11, 13, 10);
-  for (const on of [true, true, 1, false]) ingest(JSON.stringify({ n: 'Flag', path: '/', p: { on } }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now, site });
-  const rows = require('../lib/queries').eventProps(db, { siteId: site.id, from: now - 1, to: now + 1, filters: {} }, 'Flag');
+  for (const on of [true, true, 1, false]) ingest(JSON.stringify({ n: 'Flag', path: '/', p: { on } }), { db, geo: null, ip: '10.0.0.1', ua: FIREFOX, now: NOW, site });
+  const rows = q.eventProps(db, today(site), 'Flag');
   assert.deepStrictEqual(rows.map((r) => [r.value, r.count]), [['true', 2], ['1', 1], ['false', 1]]);
 });

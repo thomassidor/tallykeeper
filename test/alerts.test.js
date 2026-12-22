@@ -1,20 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { ingest } = require('../lib/ingest');
 const alerts = require('../lib/alerts');
-const { freshDb, FIREFOX } = require('./helpers');
+const { freshDb, visit: visitAt } = require('./helpers');
 
 const NOW = Date.UTC(2026, 11, 13, 10);
 const TZ = 'Europe/Copenhagen';
 const DAY = 864e5;
 
-let ipN = 0;
-function visit(db, domain, { ts = NOW, r, path = '/' } = {}) {
-  ipN++;
-  const ip = `10.${(ipN >> 16) & 255}.${(ipN >> 8) & 255}.${ipN & 255}`;
-  return ingest(JSON.stringify({ n: 'pageview', u: `https://${domain}${path}`, r }), { db, geo: null, ip, ua: FIREFOX, now: ts });
-}
+const visit = (db, domain, opts) => visitAt(db, domain, { ts: NOW, ...opts });
 
 // A fake webhook that records what it was sent, and answers with `status`.
 function hook(status = 200) {
@@ -106,7 +100,7 @@ test('{text} in the URL gets the message, by GET, for webhooks like Homey\'s', a
   assert.ok(new URL(h.calls[1].url).searchParams.get('tag').length <= 500);
 });
 
-test('the webhook is set in the settings, checked, and taken from the old environment once', async () => {
+test('the webhook is set in the settings and checked', async () => {
   const { db } = spikeDb();
   const h = hook();
   assert.deepStrictEqual(await alerts.check(db, { now: NOW, tz: TZ, fetchImpl: h.fetchImpl }), [], 'off without a webhook');
@@ -115,12 +109,11 @@ test('the webhook is set in the settings, checked, and taken from the old enviro
   assert.throws(() => alerts.configure(db, { url: 'not a url' }), /full URL/);
   assert.throws(() => alerts.configure(db, { url: 'https://x.test/', format: 'xml' }), /format/);
 
-  const env = { TK_ALERT_WEBHOOK: 'https://webhook.homey.app/abc/tallykeeper?tag={text}', TK_DASHBOARD_URL: 'https://stats.example' };
-  assert.strictEqual(alerts.adoptEnv(db, env), true);
+  const url = 'https://webhook.homey.app/abc/tallykeeper?tag={text}';
+  alerts.configure(db, { url, baseUrl: 'https://stats.example' });
   assert.deepStrictEqual({ ...alerts.config(db), lastSent: undefined },
-    { url: env.TK_ALERT_WEBHOOK, format: 'json', baseUrl: 'https://stats.example', lastSent: undefined, lastError: null });
+    { url, format: 'json', baseUrl: 'https://stats.example', lastSent: undefined, lastError: null });
   alerts.configure(db, { url: '' });
-  assert.strictEqual(alerts.adoptEnv(db, env), false, 'only once: turning alerts off holds');
   assert.strictEqual(alerts.config(db).url, null);
   await assert.rejects(alerts.sendTest(db, { fetchImpl: h.fetchImpl }), /set a webhook first/);
 });

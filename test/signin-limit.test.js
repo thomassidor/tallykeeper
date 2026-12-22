@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createServer } = require('../lib/server');
 const auth = require('../lib/auth');
-const { freshDb } = require('./helpers');
+const { freshDb, listen } = require('./helpers');
 
 // The limit on wrong logins, on keeperkit: by address and by login name.
 
@@ -13,13 +13,11 @@ async function start(opts = {}) {
   const { db } = freshDb();
   await auth.setPassword(db, 'admin', PASSWORD);
   const t = { clock: Date.now() };
-  const server = createServer({ db, secureCookies: false, trustProxy: 'all', now: () => t.clock, ...opts });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const { base, close } = await listen(createServer({ db, secureCookies: false, trustProxy: 'all', now: () => t.clock, ...opts }));
   const login = (ip, password, cookie) => fetch(`${base}/login`, { method: 'POST', redirect: 'manual',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base, 'X-Forwarded-For': ip, ...(cookie ? { Cookie: cookie } : {}) },
     body: new URLSearchParams({ username: 'admin', password }).toString() });
-  return Object.assign(t, { base, login, close: () => new Promise((r) => server.close(r)) });
+  return Object.assign(t, { base, login, close });
 }
 
 const cookieOf = (res, name) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));

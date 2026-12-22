@@ -39,7 +39,7 @@ function compare(db, siteId, pd, label) {
   const fast = { ...raw, now: NOW };
   assert.deepStrictEqual(q.summary(db, fast), q.summary(db, raw), `${label}: summary`);
   assert.deepStrictEqual(q.timeseries(db, fast, pd), q.timeseries(db, raw, pd), `${label}: timeseries`);
-  for (const col of q.BREAKDOWNS) {
+  for (const col of q.COLUMNS) {
     const a = q.breakdown(db, fast, col, 50).map((x) => ({ ...x }));
     const b = q.breakdown(db, raw, col, 50).map((x) => ({ ...x }));
     if (col === 'path') for (const x of [...a, ...b]) { x.time = x.time && Math.round(x.time); x.scroll = x.scroll && Math.round(x.scroll); }

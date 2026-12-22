@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const { createServer } = require('../lib/server');
 const auth = require('../lib/auth');
-const { freshDb } = require('./helpers');
+const { freshDb, listen } = require('./helpers');
 
 // The dashboard's passkeys, on keeperkit: add one, log in with it, remove it.
 
@@ -65,9 +65,7 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
   const { db } = freshDb();
   await auth.setPassword(db, 'admin', 'a long enough password');
   let clock = Date.now();
-  const server = createServer({ db, secureCookies: false, now: () => clock });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const { base, close } = await listen(createServer({ db, secureCookies: false, now: () => clock }));
   const post = (p, body, cookie) => fetch(`${base}${p}`, { method: 'POST', redirect: 'manual',
     headers: { 'Content-Type': 'application/json', Origin: base, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
   try {
@@ -113,6 +111,6 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
     const get3 = await (await post('/login/passkey/options', {})).json();
     assert.strictEqual((await post('/login/passkey', a.get(get3.challenge, base))).status, 401, 'a removed passkey');
   } finally {
-    await new Promise((r) => server.close(r));
+    await close();
   }
 });
