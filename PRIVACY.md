@@ -20,7 +20,7 @@ Each event is one row with these fields (see `lib/schema.sql`):
 | Time | 2026-12-13 10:04 | When the server received the event |
 | Event name | `pageview`, `Signup` | Sent by the page |
 | Path | `/blog/post` | The page's path. The query string and fragment are removed in the browser and again on the server; only the UTM tags are kept, in their own fields. Personal data in the path is replaced (see below), and a site can stop tracking some paths or count them as one page. |
-| Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
+| Referrer | `news.ycombinator.com` | Only the referring site's host name, never the full URL. The browser sends just the site's address, without the path. It is the visit's referrer: the landing page's value, kept on the visit's other events. |
 | UTM source, medium, campaign | `newsletter` | Taken from the landing page URL's `utm_*` parameters, and also kept per visit. Personal data in them is replaced (see below). |
 | Browser, OS, device type | `Firefox`, `Android`, `Mobile` | Coarse groups taken from the user agent. The user agent itself is thrown away. |
 | Country | `DK` | Looked up on the server in a local DB-IP Lite file. The IP address is then thrown away. The server may download a new copy of the file each month; that request carries nothing about visitors. |
@@ -31,10 +31,10 @@ Each event is one row with these fields (see `lib/schema.sql`):
 
 ## Personal data sent by mistake
 
-A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it (`lib/redact.js`):
+A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it, anywhere in a path segment, UTM tag or property value (`lib/redact.js`):
 
-- an email address, anywhere in a path segment, UTM tag or property value, becomes `:email`;
-- a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number) becomes `:number`;
+- an email address becomes `:email`;
+- a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number, but not a date such as 20261214) becomes `:number`;
 - a property whose name says it holds personal data (`email`, `phone`, `first_name`, `address`, `ip`, `password`, `cpr` and the like) becomes `:redacted`, whatever its value.
 
 On top of that, each site can have path rules in its settings: paths that aren't tracked at all (such as `/admin/*`), and paths that count as one page (such as `/u/*` for profile pages). This is a safety net, not a licence: a site should still not send personal data.
@@ -54,7 +54,7 @@ The dashboard's own logins are the one place a browser's details are kept: each 
 
 Logging in sets two cookies in the admin's browser, and never in a visitor's: the session, and one that says this browser has logged in before, so that a stranger guessing at the password can't hold the admin up. The second lasts a year, holds random characters, an expiry time and a signature, no name, and signs nobody in. To limit guessing, the server also remembers the addresses that log in or try to. That is in memory only, never on disk, and gone at a restart.
 
-Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins, and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
+Backups, when turned on (`TK_BACKUPS`), are daily copies of the database in the data directory. They hold no salt and no logins (names, password hashes, passkeys or sessions), and only the newest few are kept, so an event deleted by retention is gone from them after that many days.
 
 ## Counting unique visitors without cookies
 
@@ -64,7 +64,7 @@ When an event arrives, the server computes:
 visitor = sha256(daily salt + site + IP address + user agent), cut to 16 bytes
 ```
 
-The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight. So:
+The **daily salt** is 32 random bytes. A new one is made every day (UTC), and the old one is deleted within minutes of midnight, and overwritten in the database file. So:
 
 - Within one day, one browser on one network counts as one visitor on one site.
 - On the next day, the same person gets a different hash that can't be linked to the old one, by anyone, including whoever runs tallykeeper. The salt that could recompute it no longer exists.
@@ -86,7 +86,7 @@ The trade-off: a person who visits on two days counts as two visitors, and "uniq
 **ePrivacy Directive Art. 5(3)** (the "cookie law") requires consent for storing information on a visitor's device, or for gaining access to information already stored there. Information that is strictly necessary for a service the user asked for is exempt.
 
 - tallykeeper's tracker stores nothing on the device and reads nothing stored there. It doesn't use cookies, web storage or fingerprinting.
-- It does send the page path and referrer to the server, and the request carries the IP address and user agent, as every request does.
+- It does send the page path and the referring site's address to the server, and the request carries the IP address and user agent, as every request does. The site's cookies and the page's query string are left out of the request. (A browser without `fetch` keepalive, such as Firefox before 133, adds them to the request's headers by itself; the server doesn't read them.)
 - The EDPB's *Guidelines 2/2023 on the technical scope of Art. 5(3)* take a broad view. They say that script-triggered sending of information, such as tracking pixels and URL tracking, can count as "gaining access" too.
 - Some regulators read this differently:
   - Several national authorities, such as the French CNIL, exempt audience measurement from consent when it is strictly limited. It must serve only the site's own statistics, produce only anonymous aggregate output, not follow people across sites or over time, and not be shared with others. tallykeeper is built to meet those conditions.

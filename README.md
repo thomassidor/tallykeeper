@@ -26,7 +26,7 @@
 
 - **Nothing stored in the browser.** No cookies, no local storage. Unique visitors are counted with a hash that changes every day and can't be linked back afterwards.
 - **No personal data stored.** IP addresses and user agents are used for an instant and thrown away. Query strings never leave the browser, apart from UTM tags.
-- **Small.** One Node process, one SQLite file, one runtime dependency. The tracker is about 2.5 KB gzipped.
+- **Small.** One Node process, one SQLite file, two runtime dependencies. The tracker is about 3 KB gzipped.
 - **First-party.** The tracker is served from each site's own origin, so it needs no third-party domain and fits a strict CSP.
 
 [PRIVACY.md](PRIVACY.md) lists exactly what is stored and why.
