@@ -79,10 +79,11 @@ test('by default, a proxy on the same host is believed', async () => {
   } finally { await t.close(); }
 });
 
-// Runs a command to its end: { code, out }.
-function run(args, env = {}) {
+// Runs a command to its end, with `input` piped to it: { code, out }.
+function run(args, env = {}, input = '') {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('TK_')));
   const child = spawn(BIN, args, { env: { ...clean, ...env } }); // as a person runs it: the file is executable
+  child.stdin.on('error', () => {}).end(input); // it may end without reading it
   let out = '';
   for (const s of [child.stdout, child.stderr]) s.on('data', (c) => { out += c; });
   return new Promise((r) => child.on('close', (code) => r({ code, out })));
@@ -142,4 +143,20 @@ test('restore puts a copy back, and refuses while the server runs', async () => 
     fs.rmSync(t.data, { recursive: true, force: true });
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }
+});
+
+test('admin set-password says which passkeys still log in, and removes them when asked', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-password-'));
+  const set = (...more) => run(['admin', 'set-password', ...more], { TK_DATA: data }, 'a long enough password\n');
+  const query = (sql) => { const db = new DatabaseSync(path.join(data, 'tallykeeper.db')); try { return db.prepare(sql).all(); } finally { db.close(); } };
+  try {
+    assert.deepStrictEqual(await set(), { code: 0, out: 'Password set for admin.\n' });
+    query("INSERT INTO passkeys (user_id, cred_id, public_key, alg, name, created_at) SELECT id, 'abc', 'key', -7, 'Laptop', '2026-01-01T00:00:00.000Z' FROM users");
+    const kept = await set();
+    assert.strictEqual(kept.code, 0, kept.out);
+    assert.match(kept.out, /1 passkey still logs in\..*--remove-passkeys/);
+    const removed = await set('--remove-passkeys');
+    assert.deepStrictEqual(removed, { code: 0, out: 'Password set for admin. No passkey logs in any more.\n' });
+    assert.strictEqual(query('SELECT id FROM passkeys').length, 0);
+  } finally { fs.rmSync(data, { recursive: true, force: true }); }
 });
