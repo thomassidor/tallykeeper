@@ -9,7 +9,7 @@ For a first installation, follow [Setting up tallykeeper](setup.md). This page h
 | Command | What it does |
 |---|---|
 | `serve` | Runs the server: dashboard, tracker and API. |
-| `admin set-password` | Sets the dashboard login's password (12+ characters), and adds the login if there is none. It logs that login out everywhere. |
+| `admin set-password [--remove-passkeys]` | Sets the dashboard login's password (12+ characters), and adds the login if there is none. It logs that login out everywhere. Its passkeys keep working, unless you add `--remove-passkeys`. |
 | `site add <domain>`, `site list`, `site remove <domain>` | Manages sites. Removing one deletes its events. |
 | `token add <name> [--scope read\|annotate]`, `token list`, `token remove <id>` | Manages API tokens. |
 | `geoip fetch` | Downloads the DB-IP Lite country database (CC BY 4.0). Without it, countries aren't looked up. |
@@ -56,7 +56,7 @@ Each browser has its own session, for 30 days; logging out ends that one, and a 
 
 ## Passkeys
 
-Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` changes it without touching passkeys. Removing a passkey under *Settings* stops it logging in.
+Once logged in, add a passkey under *Settings*: a phone, the computer's fingerprint or face unlock, or a password manager. The login page then offers *Log in with a passkey*, with no username needed. The password keeps working; `admin set-password` changes it and leaves the passkeys working. Removing a passkey under *Settings* stops it logging in. If someone else may have got into the dashboard, use `admin set-password --remove-passkeys`: it removes them all, in case one of them is theirs. Then add your own again, and revoke the API tokens and links you don't know.
 
 Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to the dashboard's host name, so one made at `stats.example.com` won't work at another address. Passkeys can't be guessed, so wrong passwords don't hold them up; passkeys that don't work are limited by address, apart from passwords.
 

@@ -114,3 +114,24 @@ test('the dashboard: add a passkey, log in with it, remove it', async () => {
     await close();
   }
 });
+
+test('many started passkey logins keep nobody out, and a new password can remove the passkeys', async () => {
+  const { db } = freshDb();
+  const admin = await auth.setPassword(db, 'admin', 'a long enough password');
+  const { users } = auth.createAuth(db, { secureCookies: false });
+  const origin = 'http://127.0.0.1';
+  const a = authenticator();
+  users.register(admin.id, a.create(users.registrationOptions(admin.id, { origin }).challenge, origin), { origin, name: 'Laptop' });
+
+  const logIn = (challenge) => users.signIn(a.get(challenge, origin), { origin });
+  const mine = users.signInOptions({ origin }).challenge;
+  for (let i = 0; i < 5000; i++) users.signInOptions({ origin });
+  assert.strictEqual(logIn(mine).id, admin.id, 'the challenge from before the flood still works');
+
+  await auth.setPassword(db, 'admin', 'another long password');
+  assert.strictEqual(users.listPasskeys(admin.id).length, 1, 'they stay unless asked');
+  assert.strictEqual(logIn(users.signInOptions({ origin }).challenge).id, admin.id);
+  await auth.setPassword(db, 'admin', 'a third long password', { removePasskeys: true });
+  assert.strictEqual(users.listPasskeys(admin.id).length, 0);
+  assert.strictEqual(logIn(users.signInOptions({ origin }).challenge), null, 'a removed passkey');
+});

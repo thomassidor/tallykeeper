@@ -93,7 +93,7 @@ const USAGE = `usage: tallykeeper <command>
   serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all|none]
         [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
         [--domain stats.example.com] [--insecure-cookies] [--demo]
-  admin set-password [--username admin]   (reads the password from stdin when piped)
+  admin set-password [--username admin] [--remove-passkeys]   (reads the password from stdin when piped)
   site add <domain> | site list | site remove <domain>
   token add <name> [--scope read|annotate] | token list | token remove <id>
                                            API tokens: read the stats API, or add annotations
@@ -181,8 +181,12 @@ async function main() {
     const db = openDb();
     const username = opts.username || 'admin';
     const pw = await readPassword(`New password for ${username}: `);
-    await require('../lib/auth').setPassword(db, username, pw);
-    console.log(`Password set for ${username}.`);
+    const auth = require('../lib/auth');
+    const removePasskeys = !!opts['remove-passkeys'];
+    const user = await auth.setPassword(db, username, pw, { removePasskeys });
+    console.log(`Password set for ${username}.${removePasskeys ? ' No passkey logs in any more.' : ''}`);
+    const left = auth.createAuth(db).users.listPasskeys(user.id).length;
+    if (left) console.log(`${left === 1 ? '1 passkey still logs' : `${left} passkeys still log`} in. If someone else may have added one, remove it under Settings, or run this again with --remove-passkeys to remove them all.`);
     return;
   }
 
