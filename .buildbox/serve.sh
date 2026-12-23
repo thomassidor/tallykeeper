@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs tallykeeper on the buildbox for trying it on the home network:
-# http://<NAS>:4322 (plain HTTP, hence --insecure-cookies). Data lives in ./data.
+# Runs tallykeeper on port 4322 for trying it during development, over plain
+# HTTP (hence --insecure-cookies). Data lives in ./data.
 # --demo serves a test page at /_tk/demo that tracks into the site demo.local.
 set -e
 cd "$(dirname "$0")/.."
