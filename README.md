@@ -93,6 +93,7 @@ To count more than page views, track custom events with an attribute, or with `t
 | [The dashboard](docs/dashboard.md) | What the numbers mean; filters, goals, funnels, annotations, export, share links, live feeds |
 | [The API](docs/api.md) | Sending events from apps, and reading stats with a token |
 | [Configuration](docs/configuration.md) | Every command and setting |
+| [Changelog](CHANGELOG.md) | What each version changed, and going back to an older one |
 | [Privacy](PRIVACY.md) | What is stored and why, the visitor hash, GDPR, text for a privacy notice |
 | [App client](sdk/README.md) | A small client in one file, for sending events from Node or a browser app |
 | [Brand](brand/BRAND.md) | The mark, colours and type |
