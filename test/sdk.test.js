@@ -11,10 +11,10 @@ test('the SDK sends events with its key and default props, and never throws', as
   const endpoint = `${base}/`;
   try {
     const tk = createClient({ endpoint, siteKey: sites[0].api_key, props: { app_version: '1.6.0' } });
-    assert.strictEqual(await tk.track('Device added', { driver: 'calendar' }, { path: '/devices?id=7' }), true);
+    assert.strictEqual(await tk.track('Export finished', { format: 'pdf' }, { path: '/reports?id=7' }), true);
     await tk.flush();
     const row = db.prepare('SELECT name, path, props FROM events').get();
-    assert.deepStrictEqual({ ...row }, { name: 'Device added', path: '/devices', props: '{"app_version":"1.6.0","driver":"calendar"}' });
+    assert.deepStrictEqual({ ...row }, { name: 'Export finished', path: '/reports', props: '{"app_version":"1.6.0","format":"pdf"}' });
 
     const errors = [];
     const bad = createClient({ endpoint, siteKey: 'tk_wrong', onError: (e) => errors.push(e.message) });

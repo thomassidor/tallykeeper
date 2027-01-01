@@ -14,7 +14,7 @@ const tk = createClient({
   onError: (err) => {},                    // optional: failed sends are dropped
 });
 
-tk.track('Device added', { driver: 'calendar' });
+tk.track('Export finished', { format: 'pdf' });
 tk.track('Settings opened', null, { path: '/settings' });
 await tk.flush();                          // before shutting down
 ```
