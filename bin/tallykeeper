@@ -91,7 +91,7 @@ function readPassword(prompt) {
 const USAGE = `usage: tallykeeper <command>
 
   serve [--host 127.0.0.1] [--port 4322] [--data ./data] [--trust-proxy 127.0.0.1,::1|all|none]
-        [--tz Europe/Copenhagen] [--geoip FILE] [--geoip-update] [--backups N]
+        [--tz Europe/Paris] [--geoip FILE] [--geoip-update] [--backups N]
         [--domain stats.example.com] [--insecure-cookies] [--demo]
   admin set-password [--username admin] [--remove-passkeys]   (reads the password from stdin when piped)
   site add <domain> | site list | site remove <domain>

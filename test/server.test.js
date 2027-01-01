@@ -364,12 +364,12 @@ test('a live feed answers one site\'s live count as JSON, until revoked', async 
   try {
     await view(t);
     const d = await dashboard(t);
-    const made = await d.post('/sites/example.com/feeds', { name: 'Homey' });
+    const made = await d.post('/sites/example.com/feeds', { name: 'Status board' });
     assert.strictEqual(made.status, 200);
     const token = (await made.text()).match(/http:\/\/[^<\s]+\/live\/(tkl_[A-Za-z0-9_-]+)/)[1];
     const settings = await (await d.get('/sites/example.com/settings')).text();
     assert.ok(!settings.includes(token), 'shown once');
-    assert.match(settings, /<td>Homey<\/td>/);
+    assert.match(settings, /<td>Status board<\/td>/);
 
     const res = await fetch(`${t.base}/live/${token}`);
     assert.strictEqual(res.status, 200);
@@ -394,11 +394,11 @@ test('a live feed of all sites answers every site\'s count and the total', async
   try {
     await view(t);
     const d = await dashboard(t);
-    const made = await d.post('/settings/feeds', { name: 'Homey' });
+    const made = await d.post('/settings/feeds', { name: 'Status board' });
     assert.strictEqual(made.status, 200);
     const token = (await made.text()).match(/http:\/\/[^<\s]+\/live\/(tkl_[A-Za-z0-9_-]+)/)[1];
-    assert.match(await (await d.get('/settings')).text(), /<td>Homey<\/td>/);
-    assert.ok(!(await (await d.get('/sites/example.com/settings')).text()).includes('<td>Homey</td>'), 'not listed as one site\'s feed');
+    assert.match(await (await d.get('/settings')).text(), /<td>Status board<\/td>/);
+    assert.ok(!(await (await d.get('/sites/example.com/settings')).text()).includes('<td>Status board</td>'), 'not listed as one site\'s feed');
 
     const body = await (await fetch(`${t.base}/live/${token}`)).json();
     assert.deepStrictEqual([body.visitors, body.sites, body.window], [1, { 'example.com': 1 }, 300]);
@@ -580,7 +580,7 @@ test('the time zone: chosen in the settings, unless the server is started with o
     try {
       const page = await (await fetch(`${t.base}/settings`, { headers: { Cookie } })).text();
       if (tz) { assert.match(page, /Asia\/Tokyo, set by/); continue; }
-      assert.match(page, /<option selected>Europe\/Copenhagen/, 'the default stays');
+      assert.match(page, /<option selected>UTC</, 'the default, until one is chosen');
       const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
       const save = (zone) => fetch(`${t.base}/settings/tz`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ _csrf: csrf, tz: zone }).toString(),
         headers: { Cookie, Origin: t.base, 'Content-Type': 'application/x-www-form-urlencoded' } });
@@ -589,6 +589,17 @@ test('the time zone: chosen in the settings, unless the server is started with o
       assert.strictEqual(require('../lib/zone').zoneOf(t.db), 'America/New_York');
     } finally { await t.close(); }
   }
+});
+
+test('every dashboard page asks search engines not to index it, and the tracker does not', async () => {
+  const t = await start();
+  try {
+    for (const p of ['/login', '/', '/share/tks_none']) {
+      const res = await fetch(t.base + p, { redirect: 'manual' });
+      assert.strictEqual(res.headers.get('x-robots-tag'), 'noindex, nofollow', p);
+    }
+    assert.strictEqual((await fetch(`${t.base}/_tk/script.js`)).headers.get('x-robots-tag'), null);
+  } finally { await t.close(); }
 });
 
 test('a login the browser drops over plain HTTP is explained', async () => {
