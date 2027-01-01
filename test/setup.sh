@@ -114,4 +114,12 @@ rm compose.override.yaml; cp "$repo/compose.example.yaml" compose.yaml
 docker compose up -d
 own() { curl -sf http://127.0.0.1:4380/healthz; }
 until_ok own || die "compose.example.yaml doesn't answer on 4380"
+
+say "As its own user, with the data in a folder: the commands from the guide"
+docker compose down -v
+awk '/^## As its own user/{on=1} on&&/^```$/{exit} on&&code{print} on&&/^```sh$/{code=1}' "$repo/docs/setup.md" > ../own-user.sh
+cat ../own-user.sh; grep -q 'compose.override.yaml' ../own-user.sh || die "that section has no commands"
+bash -e ../own-user.sh
+until_ok own || die "tallykeeper doesn't answer as its own user"
+[ "$(stat -c %u data/tallykeeper.db)" = 10001 ] || die "the database isn't in the folder, or not that user's"
 say "All of it works"
