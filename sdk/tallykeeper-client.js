@@ -6,7 +6,7 @@
 //   const { createClient } = require('./tallykeeper-client');
 //   const tk = createClient({ endpoint: 'https://stats.example.com', siteKey: 'tk_…',
 //                             props: { app_version: '1.6.0' } });
-//   tk.track('Device added', { driver: 'calendar' });
+//   tk.track('Export finished', { format: 'pdf' });
 //
 // Don't put personal data in event names or props. Props are a flat object of
 // at most 10 strings, numbers or booleans (strings up to 100 characters).

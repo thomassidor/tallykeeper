@@ -1,5 +1,5 @@
 /* tallykeeper dashboard. Chrome wears the brand (brand/BRAND.md: ink, lime, paper);
-   chart series keep the dataviz reference palette (light/dark selected, not flipped),
+   chart series keep the chart palette in brand/BRAND.md (light/dark selected, not flipped),
    validated against the white light surface and the navy dark surface. */
 :root {
   color-scheme: light;

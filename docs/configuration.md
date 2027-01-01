@@ -27,7 +27,7 @@ Every `serve` option can also be set in the environment, which is how the Docker
 | `TK_HOST`, `TK_PORT` | `--host`, `--port` | Where to listen. Default `127.0.0.1:4322`; `0.0.0.0:4322` in the image. |
 | `TK_TRUST_PROXY` | `--trust-proxy` | Which reverse proxies' `X-Forwarded-For` to believe: addresses or ranges such as `10.0.0.0/8`, separated by commas. Default `127.0.0.1,::1`. Use `all` only when nothing but the proxy can reach the port, and `none` to ignore the header when there is no proxy. |
 | `TK_DOMAIN` | `--domain` | The dashboard's own name, such as `stats.example.com`. With it, the log says whether `https://` and that name lead to this tallykeeper, and what is missing if they don't. The check asks only that address. |
-| `TK_TZ` | `--tz` | The dashboard's time zone, such as `Europe/Paris`. Without it, the one chosen in the dashboard counts: at the first login, or later under *Settings*. Until one is chosen, it is `Europe/Copenhagen`. |
+| `TK_TZ` | `--tz` | The dashboard's time zone, such as `Europe/Paris`. Without it, the one chosen in the dashboard counts: at the first login, or later under *Settings*. Until one is chosen, it is UTC. |
 | `TK_GEOIP` | `--geoip` | The country database file. Set in the image. |
 | `TK_GEOIP_UPDATE=1` | `--geoip-update` | Downloads a new country database into the data directory when the one in use is over a month old. On in the image; `0` turns it off. |
 | `TK_BACKUPS=N` | `--backups N` | Writes a copy of the database to `<data>/backups` each day and keeps the newest N. Copies hold no salt, logins, tokens, share links, live feeds or alert webhook, so back these up rather than the live file. (The salt has a file of its own, `tallykeeper-salt.db`: never back that up.) Turning this off leaves the last copies in the folder; delete them yourself. `restore` puts one back; then log in with the setup code in the server's log. |
@@ -65,6 +65,10 @@ Browsers allow passkeys only over HTTPS, or on `localhost`. A passkey belongs to
 tallykeeper reads the visitor's address from the proxy's `X-Forwarded-For` header, but only from the addresses in `TK_TRUST_PROXY`. The address is used to make the daily visitor hash and look up the country, and is then thrown away. The limits on wrong logins count by the same address, so if the proxy isn't in `TK_TRUST_PROXY`, everyone shares one.
 
 In [compose.yaml](../compose.yaml) only its own Caddy can reach tallykeeper. [compose.example.yaml](../compose.example.yaml) publishes the port on `127.0.0.1` only, so the proxy on the same host is the only thing that can reach it. So `TK_TRUST_PROXY=all` is safe in both. Turn off the proxy's logging for `/_tk/*` ([why](../PRIVACY.md#the-reverse-proxys-logs)).
+
+Every page of the dashboard asks search engines not to index it (`X-Robots-Tag`), so the proxy needn't.
+
+Both compose files limit tallykeeper to 512 MB of memory and 256 processes, far more than it normally uses. If a very busy site needs more, raise `mem_limit`.
 
 ## Alerts
 

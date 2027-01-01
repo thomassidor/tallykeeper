@@ -13,8 +13,9 @@ test('paths lose email addresses, tokens, IDs and long numbers, and keep their s
   assert.strictEqual(redactPath('/invite/Xk9pQ2mL7vR4tY8wZ3nB'), '/invite/:token');
   assert.strictEqual(redactPath('/call/+4512345678'), '/call/:number');
   assert.strictEqual(redactPath('/cpr/010190-1234'), '/cpr/:number');
+  assert.strictEqual(redactPath('/ssn/123-45-6789'), '/ssn/:number');
   // Ordinary paths are left alone.
-  for (const p of ['/', '/blog/my-long-post-about-privacy-in-2024', '/archive/2026-12-14', '/archive/20261214', '/p/12345', '/en/pricing']) {
+  for (const p of ['/', '/blog/my-long-post-about-privacy-in-2024', '/archive/2026-12-14', '/archive/20261214', '/p/12345', '/p/12-345-6789', '/en/pricing']) {
     assert.strictEqual(redactPath(p), p);
   }
 });
@@ -25,6 +26,8 @@ test('values and props: emails inside text, URLs keep their origin, sensitive ke
   assert.strictEqual(redactValue('pro'), 'pro');
   assert.deepStrictEqual(redactProps({ plan: 'pro', email: 'x', Phone: 5, ref: 'Xk9pQ2mL7vR4tY8wZ3nB' }),
     { plan: 'pro', email: ':redacted', Phone: ':redacted', ref: ':token' });
+  for (const k of ['ssn', 'cpr', 'national_id', 'passportNumber', 'social_security_number', 'tax_id']) assert.deepStrictEqual(redactProps({ [k]: 'AB1' }), { [k]: ':redacted' });
+  assert.deepStrictEqual(redactProps({ nation: 'x', id: 7, personal: true }), { nation: 'x', id: 7, personal: true });
 });
 
 test('path rules: exclude wins, a mask stores the pattern', () => {

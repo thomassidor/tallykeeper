@@ -98,7 +98,9 @@ Open your site in a browser without an ad blocker.
 docker compose pull && docker compose up -d
 ```
 
-Nothing updates by itself. The database is kept, and moved to the new version at the start.
+Nothing updates by itself. The database is kept, and moved to the new version at the start. [The changelog](../CHANGELOG.md) says what changed.
+
+**Go back to an older version.** In `compose.yaml`, put its number in place of `latest` in tallykeeper's `image`, such as `ghcr.io/thomassidor/tallykeeper:0.14.0`, and run `docker compose up -d`. Any version from 0.10.1 on starts on a newer one's database. For an older one than that, see [the changelog](../CHANGELOG.md#going-back).
 
 **Back up.** Each day tallykeeper writes a copy of its database, and keeps the newest 7. They are on the same machine, so copy them somewhere else now and then:
 
@@ -119,6 +121,26 @@ docker compose logs tallykeeper   # a new setup code
 ```
 
 What was there before is kept in `/data/backups/before-restore.db` until you delete it. On a new machine, do steps 1 and 2 first, and bring the copy in with `docker compose cp ./backups/tallykeeper-2026-12-22.db tallykeeper:/data/backups/`.
+
+## As its own user, with the data in a folder
+
+tallykeeper runs as user 1000 in its container and keeps its data in a Docker volume. On many machines user 1000 is also a person's login, and a folder is easier to back up than a volume. tallykeeper writes only to `/data`, so any user will do. Pick a number that no one on the machine has, and in the `tallykeeper` folder:
+
+```sh
+mkdir data && sudo chown 10001:10001 data
+cat > compose.override.yaml <<'END'
+services:
+  tallykeeper:
+    user: "10001:10001"
+    volumes:
+      - ./data:/data
+END
+docker compose up -d
+```
+
+Docker reads `compose.override.yaml` along with `compose.yaml`, so an update leaves it alone.
+
+If tallykeeper already has data in the volume, bring it along: run `docker compose stop tallykeeper`, then `docker compose cp tallykeeper:/data/. ./data` after the `mkdir` and before the `chown`, and use `sudo chown -R`. To back the folder up, take `data/backups`, not the database in use or `tallykeeper-salt.db`.
 
 ## With your own web server
 
