@@ -34,8 +34,8 @@ Each event is one row with these fields (see `lib/schema.sql`):
 A page can put personal data where tallykeeper doesn't expect it: an email address in a path (`/unsubscribe/jane@example.com`), a reset token, a customer number, or a property like `{ "email": … }`. Before anything is stored, the server replaces what looks like it, anywhere in a path segment, UTM tag, property value, or the name of an event or property (`lib/redact.js`):
 
 - an email address becomes `:email`;
-- a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number, but not a date such as 20261214) becomes `:number`;
-- a property whose name says it holds personal data (`email`, `phone`, `first_name`, `address`, `ip`, `password`, `cpr` and the like) becomes `:redacted`, whatever its value.
+- a UUID or long hexadecimal string becomes `:id`, a long random-looking string of letters and digits becomes `:token`, and a run of 8 or more digits (a phone or personal number, but not a date such as 20261214) becomes `:number`, as does a personal number written in parts (`123-45-6789`, `010190-1234`);
+- a property whose name says it holds personal data (`email`, `phone`, `first_name`, `address`, `ip`, `password`, `ssn`, `national_id`, `passport` and the like) becomes `:redacted`, whatever its value.
 
 On top of that, each site can have path rules in its settings: paths that aren't tracked at all (such as `/admin/*`), and paths that count as one page (such as `/u/*` for profile pages). This is a safety net, not a licence: a site should still not send personal data.
 
@@ -115,4 +115,6 @@ The Caddy in `compose.yaml` keeps no access log. A reverse proxy of your own, su
 
 ## Text for a site's privacy notice
 
-> We use tallykeeper, a self-hosted, privacy-friendly analytics tool, to see how our site is used. It doesn't use cookies or store anything on your device, and it doesn't collect personal data. We store the page you visited, the site that referred you (only its domain), your country, and your browser, operating system and device type, in coarse groups. Your IP address is never stored. To count unique visitors, a random code is computed from your IP address and browser with a secret that changes every day and is then deleted. This means we can't recognise you on another day or on another site. The data stays on our own server in the EU and is kept for [24 months]. Our legal basis is our legitimate interest in understanding and improving our site (GDPR Art. 6(1)(f)).
+Change what is in [brackets] to what is true for your site.
+
+> We use tallykeeper, a self-hosted, privacy-friendly analytics tool, to see how our site is used. It doesn't use cookies or store anything on your device, and it doesn't collect personal data. We store the page you visited, the site that referred you (only its domain), your country, and your browser, operating system and device type, in coarse groups. Your IP address is never stored. To count unique visitors, a random code is computed from your IP address and browser with a secret that changes every day and is then deleted. This means we can't recognise you on another day or on another site. The data stays on our own server [in the EU] and is kept for [24 months]. Our legal basis is our legitimate interest in understanding and improving our site (GDPR Art. 6(1)(f)).
