@@ -27,8 +27,8 @@ tile or add a sixth stroke.
 
 Lime on ink is 12.4:1 and ink on lime is the same, so lime buttons carry ink text.
 
-**Charts don't use the brand colours.** Series colours stay the dataviz skill's validated reference
-palette (blue `#257de0`, orange `#f47230`; dark `#338ced`, `#e76624`), checked against the white
+**Charts don't use the brand colours.** Series have a palette of their own
+(blue `#257de0`, orange `#f47230`; dark `#338ced`, `#e76624`), checked against the white
 light surface and against the navy dark surface `#151c2e` (all checks pass). Brand colours are for
 the chrome around the data, so a series is never mistaken for a button.
 
